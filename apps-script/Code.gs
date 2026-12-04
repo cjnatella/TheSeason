@@ -1,6 +1,8 @@
 /**
  * The Season: link between the app and the Engine sheet.
- * Version 2 (December 2026): adds the game save (Club tab), readable Results, Boardroom and League Table tabs, and profile settings.
+ * Version 3 (December 2026): game save (Club tab); readable Results, Boardroom, League Table, Measurements, Cup and Press Room tabs;
+ * profile settings; and calendar sync, which puts each week's matchdays into Google Calendar as plain workouts.
+ * After pasting, choose authoriseCalendar in the function menu and click Run once to allow calendar access, then deploy a new version.
  * Paste into Extensions > Apps Script in "The Season: Engine", then deploy as a web app
  * (Execute as: Me, Who has access: Anyone). The app sends the token below with every request.
  */
@@ -42,6 +44,7 @@ function doPost(e) {
     else if (body.action === 'food_save') saveFood_(body);
     else if (body.action === 'game') saveGame_(body);
     else if (body.action === 'profile') saveProfile_(body);
+    else if (body.action === 'calendar') saveCalendar_(body);
     else return json_({ ok: false, error: 'Unknown action: ' + body.action });
     SpreadsheetApp.flush();
     return json_({ ok: true, data: readAll_() });
@@ -315,6 +318,32 @@ function saveProfile_(body) {
   if (Number(p.height) > 0) sh.getRange('B6').setValue(Number(p.height));
   if (Number(p.startWeight) > 0) sh.getRange('B7').setValue(Number(p.startWeight));
   if (Number(p.goalWeight) > 0) sh.getRange('B8').setValue(Number(p.goalWeight));
+}
+
+/* ---------- calendar ---------- */
+
+// Run this once from the editor so Google asks for calendar permission.
+function authoriseCalendar() {
+  Logger.log('Calendar connected: ' + CalendarApp.getDefaultCalendar().getName());
+}
+
+// Replaces the app's workouts between two dates. Old plan entries from the first set-up are cleared too;
+// the recurring Evening walk and everything else in the calendar are left alone.
+function saveCalendar_(body) {
+  const cal = CalendarApp.getDefaultCalendar();
+  const from = parseDate_(body.from), to = parseDate_(body.to);
+  const end = new Date(to.getTime()); end.setDate(end.getDate() + 1);
+  cal.getEvents(from, end).forEach(function (ev) {
+    const t = ev.getTitle() || '', d = ev.getDescription() || '';
+    const ours = ev.getTag('theseason') === '1' || (d.indexOf('The Season') >= 0 && /^(Workout [AB]|\d+-minute seafront walk|Walk the Hastings parkrun)/.test(t));
+    if (ours) ev.deleteEvent();
+  });
+  (body.events || []).forEach(function (e) {
+    const start = Utilities.parseDate(e.date + ' ' + (e.start || '07:00'), tz_(), 'yyyy-MM-dd HH:mm');
+    const finish = new Date(start.getTime() + (Number(e.minutes) || 50) * 60000);
+    const ev = cal.createEvent(e.title || 'Workout', start, finish, { description: 'The Season: log it in the app afterwards.', location: 'The Gym Group Hastings, Priory Shopping Centre, TN34 1PQ' });
+    ev.setTag('theseason', '1');
+  });
 }
 
 function json_(obj) {

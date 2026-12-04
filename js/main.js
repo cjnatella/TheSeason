@@ -5,10 +5,13 @@ function show(view){
   state.view = view;
   document.querySelectorAll('.view').forEach(v => v.hidden = v.id !== 'v-' + view);
   document.querySelectorAll('.tabs button').forEach(b => { if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  document.body.classList.toggle('on-home', view === 'home');
+  if (window.Scene3D && Scene3D.ok) Scene3D.setVisible(view === 'home');
   render(); window.scrollTo(0, 0);
 }
 function render(){
-  status(); header();
+  migrate(); status(); header();
+  document.body.classList.toggle('on-home', state.view === 'home');
   if (started() && state.ob) { state.ob = null; document.body.classList.remove('onboarding'); $('#ob').hidden = true; }
   if (!started()) {
     if (state.view === 'settings') { document.body.classList.remove('onboarding'); $('#ob').hidden = true; return renderSettings(); }
@@ -18,7 +21,7 @@ function render(){
   const settled = settleOld();
   if (settled.length) { const r = settled[settled.length - 1]; toast((settled.length > 1 ? plural(settled.length, 'match') + ' settled from what was logged.' : 'Matchday settled from what was logged: ') + (settled.length === 1 ? ({W: 'won ', D: 'drew ', L: 'lost '})[r.outcome] + r.us + '–' + r.them + '.' : '')); }
   const v = state.view;
-  const fn = {home: renderHome, today: renderToday, league: renderLeague, club: renderClub, settings: renderSettings}[v] || renderHome;
+  const fn = {home: renderHome, today: renderToday, league: renderLeague, club: renderClub, settings: renderSettings, boardroom: renderBoardroom, medical: renderMedical}[v] || renderHome;
   fn();
 }
 
@@ -35,15 +38,21 @@ document.addEventListener('click', e => {
   if (d.ob === 'sign') return obSign();
   if (d.obday) { toggleDay(state.ob.days, d.obday, 4); return renderOnboarding(); }
   // matchday
-  if (d.session) return openSession(d.session);
+  if (d.session) return startSession(d.session);
   if (d.logday) { state.logDate = d.logday; return show('today'); }
   if (d.energy) { const n = Number(d.energy); Object.assign(state.sess, {energy: n, size: sizeFor(n), step: 'plan'}); return renderSession(); }
   if ('reenergy' in d) { state.sess.step = 'energy'; return renderSession(); }
   if (d.logsets) { state.sess.sets[d.logsets] = Array.from({length: Number(d.n)}, () => ({weight: '', reps: '', rir: ''})); return renderSession(); }
   if (d.sstatus) return saveSession(d.sstatus);
-  if (d.whistle) return whistle(Number(d.whistle));
+  if (d.whistle) return whistle(keyOf(d.whistle));
   if ('skip' in d) return revealDone();
-  if (d.report) return openReport(Number(d.report));
+  if (d.report) return openReport(keyOf(d.report));
+  if (d.press !== undefined && d.ans !== undefined) return answerPress(keyOf(d.press), Number(d.ans));
+  if ('rival' in d) return openRival();
+  if ('rivalsave' in d) return saveRival();
+  if (d.pbday) { state.pb.pick = d.pbday; return renderPoBook(); }
+  if ('pbsave' in d) return savePoBook();
+  if (d.cup) return cupChoice(d.cup);
   if (d.move) return openMove(Number(d.move));
   if (d.mvday) { state.mv.pick = d.mvday; return renderMove(); }
   if ('mvsave' in d) return saveMove();
@@ -100,11 +109,23 @@ document.addEventListener('input', e => {
   if (el.dataset.set && state.sess) state.sess.sets[el.dataset.set][Number(el.dataset.i)][el.dataset.k] = el.value.trim().replace(',', '.');
 });
 document.addEventListener('change', e => {
-  if (e.target.id === 'ob-club') { state.ob.club = e.target.value; renderOnboarding(); }
+  if (e.target.id === 'ob-club') { state.ob.club = e.target.value; if (state.ob.rival === state.ob.club) state.ob.rival = ''; renderOnboarding(); }
+  if (e.target.id === 'ob-rival') { state.ob.rival = e.target.value; renderOnboarding(); }
 });
+// the walk-out plays the first time you open the team talk on a matchday
+function startSession(iso){
+  const m = matchOn(iso), key = 'walkout:' + iso;
+  if (m && !m.result && iso === todayISO() && window.Scene3D && Scene3D.ok && !G().seen[key]) {
+    G().seen[key] = 1; saveGame();
+    const s = SEASON(), me = clubInfo(myClub(), {isUser: true}), opp = clubInfo(teamClub(s, m.opp));
+    return Scene3D.play('walkout', {home: m.home ? me : opp, away: m.home ? opp : me, label: (m.neutral ? 'Wembley, ' : '') + matchName(m) + (isDerby(s, m) ? ', derby day' : '')}).then(() => openSession(iso));
+  }
+  openSession(iso);
+}
 document.addEventListener('submit', e => {
   e.preventDefault();
   if (e.target.id === 'dayform') return saveDay(e.target);
+  if (e.target.id === 'measform') return saveMeasures(e.target);
   if (e.target.id === 'qaform') {
     const f = new FormData(e.target), p = num(String(f.get('protein')).replace(',', '.')), k = num(f.get('kcal')) || 0;
     const name = String(f.get('food')||'').trim(), serving = String(f.get('serving')||'').trim() || '1 serving';
@@ -138,4 +159,5 @@ document.addEventListener('visibilitychange', () => {
 })();
 render();
 refresh(true);
+if (window.Scene3D) initScene(); else window.addEventListener('scene3d-ready', () => { initScene(); if (state.view === 'home') render(); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');

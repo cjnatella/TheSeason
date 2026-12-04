@@ -7,6 +7,8 @@ A home-screen web app that runs a fitness and health programme as a football car
 - `js/engine.js`: the game engine (pure functions, testable in node): fixture lists shaped by periodisation, match scoring, simulated results, tables, promotion and relegation, board confidence, and the training programme for each season focus.
 - `js/core.js`: state, sync with the sheet, and the bridge from daily logs to match performances.
 - `js/views.js`, `js/flows.js`, `js/main.js`: screens, step-by-step flows (onboarding, team talk, food, final whistle, board meeting, pre-season) and events.
+- `js/extras.js`: calories, the lifting guide, cup ties, press conferences, rival, play-offs, measurements, calendar sync, the boardroom and medical room.
+- `js/scene.js` and `vendor/`: the 3D club ground (three.js, MIT licence) and the cinematic sequences: contract signing, walk-out, the match and full time, the boardroom and promotion.
 - `sw.js`, `manifest.webmanifest`, icons and `fonts/`: what lets it install to the home screen and open offline.
 - `apps-script/Code.gs`: the script that lives in the sheet. Version 2 adds the game save (Club tab) and readable Results, Boardroom and League Table tabs. The token here is a placeholder; the real one is only in the deployed script and on the phone.
 

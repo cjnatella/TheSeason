@@ -17,6 +17,7 @@ const dots = d => { const n = diffLevel(d); return '<span class="dots" aria-labe
 const diffWord = d => ['Easy', 'Fair', 'Testing', 'Tough', 'Big game'][diffLevel(d) - 1];
 function teamLine(s, i, pos){ const c = teamClub(s, i); return '<span class="tl">'+badge(c.id, 22)+'<span>'+esc(c.short)+(pos ? ' <small>'+ord(pos)+'</small>' : '')+'</span></span>'; }
 function fixtureTitle(s, m){ const opp = teamClub(s, m.opp).short, me = myClub().short; return m.home ? me + ' v ' + opp : opp + ' v ' + me; }
+const derbyTag = (s, m) => isDerby(s, m) ? ' <span class="tag derby">Derby</span>' : '';
 
 /* ---------- header and status ---------- */
 function status(){
@@ -34,6 +35,7 @@ function header(){
   const s = SEASON(), c = myClub();
   b.innerHTML = badge(c.id, 34); t.textContent = c.short;
   if (s.status === 'ended') sub.textContent = divName(s) + ', season ' + s.n + ' complete';
+  else if (s.status === 'playoffs') sub.textContent = divName(s) + ', play-offs';
   else { const played = s.matches.filter(m => m.result).length; sub.textContent = divName(s) + ', ' + (played ? 'played ' + played + ' of 38' : 'season ' + s.n); }
 }
 
@@ -43,17 +45,18 @@ function scoreboard(s, m, opts){
   const r = m.result, h = m.home ? 0 : m.opp, a = m.home ? m.opp : 0;
   const hs = opts.hs != null ? opts.hs : (m.home ? r.us : r.them), as = opts.as != null ? opts.as : (m.home ? r.them : r.us);
   return '<div class="board'+(opts.cls ? ' ' + opts.cls : '')+'" '+(opts.id ? 'id="'+opts.id+'"' : '')+'>' +
-    '<div class="board-top"><span>'+esc(opts.top || ('Matchday ' + (m.k + 1) + (r && r.date ? ', ' + fmtDay(r.date) : '')))+'</span><span id="'+(opts.id ? opts.id + '-clock' : '')+'">'+esc(opts.clock || 'FT')+'</span></div>' +
+    '<div class="board-top"><span>'+esc(opts.top || (matchName(m) + (r && r.date ? ', ' + fmtDay(r.date) : '')))+'</span><span id="'+(opts.id ? opts.id + '-clock' : '')+'">'+esc(opts.clock || 'FT')+'</span></div>' +
     '<div class="board-row"><div class="side">'+badge(teamClub(s, h).id, 40)+'<span class="who">'+esc(teamClub(s, h).short)+'</span></div>' +
     '<span class="num" '+(opts.id ? 'id="'+opts.id+'-h"' : '')+'>'+hs+'</span><span class="colon">:</span><span class="num" '+(opts.id ? 'id="'+opts.id+'-a"' : '')+'>'+as+'</span>' +
     '<div class="side right">'+badge(teamClub(s, a).id, 40)+'<span class="who">'+esc(teamClub(s, a).short)+'</span></div></div>' +
-    (opts.cap ? '<p class="board-cap">'+opts.cap+'</p>' : '') + '</div>';
+    (r && r.pens && !opts.id ? '<p class="board-cap pens">'+(r.won ? 'Won ' : 'Lost ')+r.pens+' on penalties</p>' : '') + (opts.cap ? '<p class="board-cap">'+opts.cap+'</p>' : '') + '</div>';
 }
 function summaryLine(r){
   const best = r.parts.filter(p => p.key !== 'prep').sort((a, b) => b.score - a.score)[0];
   const worst = r.parts.filter(p => p.max >= 5).sort((a, b) => (b.max - b.pts) - (a.max - a.pts))[0];
   let head;
   if (r.missed) head = 'No session, so the team never really turned up.';
+  else if (r.pens) head = r.won ? 'Through on penalties. Nerves held.' : 'Out on penalties. Cruel, but the margins were thin.';
   else if (r.outcome === 'W') head = r.margin >= 20 ? 'A statement win.' : r.margin >= 10 ? 'A comfortable win.' : 'Job done, just.';
   else if (r.outcome === 'D') head = r.margin >= 0 ? 'A point, and it could have been three.' : 'A point earned.';
   else head = r.margin <= -15 ? 'A heavy defeat.' : 'Beaten, narrowly.';
@@ -67,9 +70,11 @@ function summaryLine(r){
 function renderHome(){
   const s = SEASON(), t = todayISO();
   let html = '';
+  if (!G().rival) html += '<div class="note"><b>Every club needs a rival.</b><p>Pick one and they follow you into every division. Derbies count double with the board.</p><button class="btn small" data-rival>Choose your rival</button></div>';
   if (s.status === 'ended') html += seasonEndCard(s);
-  else {
-    const pending = s.matches.find(m => !m.result && m.date && m.date < t);
+  else if (s.status === 'playoffs') html += playoffCard(s);
+  if (s.status !== 'ended') {
+    const pending = allMatchesOf(s).find(m => !m.result && m.date && m.date < t);
     if (pending) html += pendingCard(s, pending);
     const today = matchOn(t);
     if (today && !today.result) html += matchdayHero(s, today);
@@ -77,15 +82,23 @@ function renderHome(){
     else {
       const lp = lastPlayed();
       if (lp && lp.result.date >= addDays(t, -2)) html += scoreboard(s, lp, {cap: esc(summaryLine(lp.result)) + ' <button class="link" data-report="'+lp.k+'">Match report</button>'});
-      html += nextCard(s);
+      if (s.status === 'live') html += nextCard(s);
     }
   }
+  const ct = cupActive(); if (ct) html += '<div class="note cup"><b>Cup week: '+esc(ct.round)+' v '+esc(club(ct.opp).short)+'</b><p>'+esc(cupText(ct))+'. '+cupCount(ct)+' done so far; the result comes at Sunday\'s meeting.</p></div>';
   const due = boardDue(); if (due) html += boardCard(due);
   const flag = moodFlag(); if (flag) html += '<div class="flag">'+esc(flag)+'</div>';
   html += '<h2>'+esc(divName(s))+'</h2>' + miniTable(s) + '<button class="link small" data-view="league" style="margin-top:10px">Full table and fixtures</button>';
   html += confidenceBlock();
   html += weightBlock();
   $('#v-home').innerHTML = html;
+  updateCampus();
+}
+function playoffCard(s){
+  const po = s.po, mine = po.matches;
+  let html = '<div class="hero end"><div class="hero-top"><span>'+esc(divName(s))+' play-offs</span><span>Finished '+ord(s.final.pos)+'</span></div><p class="end-word">Play-offs</p><p class="end-line">One match at a time: a semi-final, then the final at Wembley. A draw goes to penalties.</p>';
+  html += mine.map(m => '<div class="porow">'+(m.result ? chip(m.result.won ? 'W' : 'L') : '<span class="tag small">'+(m.k === 'F' ? 'Final' : 'Semi')+'</span>')+'<span>'+esc(fixtureTitle(s, m))+(m.neutral ? ', Wembley' : '')+'</span><span class="muted small">'+(m.result ? m.result.us+'–'+m.result.them+(m.result.pens ? ' ('+m.result.pens+' pens)' : '') : m.date ? fmtDay(m.date) : 'Not booked')+'</span></div>').join('');
+  return html + '</div>';
 }
 function matchdayHero(s, m){
   const iso = m.date, sess = G().sessions[iso] || {}, r = dayRow(iso) || {}, ft = foodTotals(iso), b = basics(iso);
@@ -99,7 +112,7 @@ function matchdayHero(s, m){
   ];
   const ready = sessionReady(iso) && dayReady(iso);
   return '<div class="hero">' +
-    '<div class="hero-top"><span>Matchday '+(m.k + 1)+' of 38</span><span>'+esc(ph.name)+'</span></div>' +
+    '<div class="hero-top"><span>'+esc(matchName(m))+(typeof m.k === 'number' ? ' of 38' : '')+'</span><span>'+(isDerby(s, m) ? '<b class="derbyword">Derby day</b>' : esc(ph.name))+'</span></div>' +
     '<div class="vs">'+vsSide(s, m.home ? 0 : m.opp)+'<span class="v">v</span>'+vsSide(s, m.home ? m.opp : 0)+'</div>' +
     '<p class="hero-meta">'+(m.home ? 'Home' : 'Away')+', '+diffWord(m.diff).toLowerCase()+' fixture '+dots(m.diff)+'<br>Workout '+m.workout+', '+esc(ph.name.toLowerCase())+'</p>' +
     '<ul class="basics">' + checks.map(c => '<li><span class="tick'+(c[1]?' on':'')+'">'+tickSvg+'</span><span>'+esc(c[0])+'</span><span class="val">'+esc(c[2])+'</span></li>').join('') + '</ul>' +
@@ -119,10 +132,11 @@ function nextCard(s){
   const ph = E.phaseOf(m.k);
   return '<h2>Next match</h2><div class="fixture big"><div class="datebox">'+(m.date ? '<div class="m">'+DOW[dowOf(m.date)]+'</div><div class="d">'+dateOf(m.date).getDate()+'</div><div class="m">'+MON[dateOf(m.date).getMonth()]+'</div>' : '<div class="d">TBC</div>')+'</div>' +
     '<div><div class="what">'+teamLine(s, m.opp, s.matches.some(x => x.result) ? opponentPos(s, m.opp) : null)+' <span class="muted small">'+(m.home ? 'home' : 'away')+'</span></div>' +
-    '<div class="meta">Matchday '+(m.k + 1)+', '+esc(ph.name)+', Workout '+m.workout+' '+dots(m.diff)+'</div>' +
+    '<div class="meta">'+esc(matchName(m))+', '+esc(ph.name)+', Workout '+m.workout+' '+dots(m.diff)+derbyTag(s, m)+'</div>' +
     (m.date ? '' : '<div class="meta">Date to be set at the board meeting.</div>') + '</div></div>';
 }
 function boardCard(due){
+  if (due.mode === 'po') return '<div class="note board-call"><b>Play-offs: book the next match.</b><p>Pick the gym day for the '+(poMatches(SEASON()).some(m => m.k === 'F') ? 'final at Wembley' : 'semi-final')+'.</p><button class="btn small" data-board="po">Book it</button></div>';
   if (due.mode === 'days') return '<div class="note"><b>No matchdays booked.</b><p>Pick this week\'s matchdays so the fixtures can go ahead.</p><button class="btn small" data-board="days">Book matchdays</button></div>';
   return '<div class="note board-call"><b>The chairman wants a word.</b><p>Sunday board meeting: review the week, set next week\'s matchdays and hear the board\'s verdict. About two minutes.</p><button class="btn small" data-board="full">Go to the boardroom</button></div>';
 }
@@ -158,11 +172,12 @@ function weightBlock(){
     (spark || '<p class="small muted" style="margin-top:10px">Weigh in each morning; the trend line appears after a few days.</p>');
 }
 function seasonEndCard(s){
-  const f = s.final, t = todayISO(), offEnd = addDays(s.end || t, 7);
+  const f = s.final, t = todayISO(), offEnd = addDays(s.leagueEnd || s.end || t, 7);
   const word = {up: 'Promoted', down: 'Relegated', champions: 'Champions', top: 'Top three'}[f.zone] || 'Season over';
   let html = '<div class="hero end"><div class="hero-top"><span>Season '+s.n+', '+esc(divName(s))+'</span><span>Full time</span></div>' +
     '<p class="end-word">'+esc(word)+'</p><p class="end-line">Finished '+ord(f.pos)+' with '+f.pts+' points. Won '+f.w+', drew '+f.d+', lost '+f.l+'.</p>' +
     '<button class="btn wide ghost" data-review>Season review</button></div>';
+  if (f.playoff) html = html.replace('<button class="btn wide ghost" data-review>', '<p class="end-line">'+(f.playoff === 'won' ? 'Promoted through the play-offs at Wembley.' : 'Beaten in the play-offs.')+'</p><button class="btn wide ghost" data-review>');
   if (t < offEnd) html += '<div class="note"><b>Off-season: '+plural(daysBetween(t, offEnd), 'day')+' left.</b><p>Rest, keep logging the basics, and come back fresh. Pre-season planning opens on '+fmtDay(offEnd)+'.</p></div>';
   else html += '<div class="note board-call"><b>Pre-season.</b><p>Set your focus for next season and book the first matchdays.</p><button class="btn small" data-preseason>Plan next season</button></div>';
   return html;
@@ -210,7 +225,7 @@ function dayNav(iso, min, max){
 }
 function matchSection(s, m){
   const sess = G().sessions[m.date] || {};
-  let html = '<div class="dayhead match"><span class="tag">Matchday '+(m.k + 1)+'</span><b>'+esc(fixtureTitle(s, m))+'</b><span class="muted small">'+(m.home ? 'Home' : 'Away')+', '+esc(E.phaseOf(m.k).name)+' '+dots(m.diff)+'</span></div>';
+  let html = '<div class="dayhead match"><span class="tag">'+esc(matchName(m))+'</span>'+derbyTag(s, m)+'<b>'+esc(fixtureTitle(s, m))+'</b><span class="muted small">'+(m.home ? 'Home' : 'Away')+', '+esc(E.phaseOf(m.k).name)+' '+dots(m.diff)+'</span></div>';
   if (m.result) return html + scoreboard(s, m, {cap: esc(summaryLine(m.result)) + ' <button class="link" data-report="'+m.k+'">Match report</button>'});
   const st = sessionStats(m.date);
   html += '<div class="sess">' + (sess.status ?
@@ -223,7 +238,7 @@ function trainingSection(s, iso){
   if (s.status === 'ended') return '<div class="dayhead"><span class="tag">Off-season</span><b>Rest week</b><span class="muted small">No fixtures. Keep the basics ticking over.</span></div>';
   const nm = nextOpen();
   let html = '<div class="dayhead"><span class="tag">Training ground</span><b>No match today</b><span class="muted small">Rest or train lightly. Today\'s basics count towards your next match.</span></div>';
-  if (iso === t && nm && nm.date !== t && iso >= s.start) html += '<p class="small"><button class="link" data-bring="'+nm.k+'">Went to the gym? Bring matchday '+(nm.k + 1)+' forward to today</button></p>';
+  if (iso === t && nm && nm.date !== t && iso >= s.start && typeof nm.k === 'number') html += '<p class="small"><button class="link" data-bring="'+nm.k+'">Went to the gym? Bring matchday '+(nm.k + 1)+' forward to today</button></p>';
   return html;
 }
 function connectHtml(){
@@ -236,10 +251,10 @@ function renderLeague(){
   let html = '<div class="segtabs" role="tablist">' + [['table', 'Table'], ['fixtures', 'Fixtures'], ['round', 'Results']].map(([k, l]) => '<button role="tab" data-ltab="'+k+'" aria-selected="'+(tab === k)+'">'+l+'</button>').join('') + '</div>';
   if (tab === 'table') {
     html += '<h2>'+esc(divName(s))+', season '+s.n+'</h2><table class="lt"><thead><tr><th>#</th><th>Club</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr></thead><tbody>' + E.table(s).map(x => tableRow(s, x, false)).join('') + '</tbody></table>' +
-      '<div class="key"><i class="k-up"></i>'+(s.tier === 0 ? 'Top three' : 'Promotion')+(s.tier < 3 ? '<i class="k-down"></i>Relegation' : '')+'</div>' +
-      '<p class="small muted">Top three go up'+(s.tier < 3 ? ', bottom three go down' : '')+'. League Two is the floor: there is no drop below it.</p>';
+      '<div class="key"><i class="k-up"></i>'+(s.tier === 0 ? 'Top three' : 'Promotion')+(s.tier > 0 ? '<i class="k-po"></i>Play-offs' : '')+(s.tier < 3 ? '<i class="k-down"></i>Relegation' : '')+'</div>' +
+      '<p class="small muted">Top three go up'+(s.tier > 0 ? ', fourth to seventh play off for one more place' : '')+(s.tier < 3 ? ', bottom three go down' : '')+'.'+(s.tier === 3 ? ' League Two is the floor: there is no drop below it.' : '')+'</p>';
   } else if (tab === 'fixtures') {
-    html += '<h2>Your fixtures</h2>' + s.matches.map(m => fixtureRow(s, m)).join('');
+    html += '<h2>Your fixtures</h2>' + s.matches.map(m => fixtureRow(s, m)).join('') + (poMatches(s).length ? '<h2>Play-offs</h2>' + poMatches(s).map(m => fixtureRow(s, m)).join('') : '');
   } else {
     const done = s.results.map((r, k) => r ? k : -1).filter(k => k >= 0);
     if (!done.length) html += '<p class="muted" style="margin-top:20px">No rounds played yet. Results from across the division appear after each final whistle.</p>';
@@ -251,8 +266,8 @@ function renderLeague(){
 function fixtureRow(s, m){
   const r = m.result, t = todayISO();
   const when = m.date ? fmtDay(m.date) : 'TBC';
-  const right = r ? '<span class="res">'+chip(r.outcome)+' <b>'+r.us+'–'+r.them+'</b></span>' : (m.date && m.date >= t && m.date !== t ? '<button class="link small" data-move="'+m.k+'">Move</button>' : m.date === t ? '<span class="tag small">Today</span>' : '');
-  return '<div class="frow'+(r ? ' played' : '')+'" '+(r ? 'data-report="'+m.k+'" role="button" tabindex="0"' : '')+'><span class="fk">'+(m.k + 1)+'</span><div class="fmid"><div>'+teamLine(s, m.opp)+' <span class="muted small">'+(m.home ? 'H' : 'A')+'</span></div><div class="muted small">'+when+', Workout '+m.workout+' '+dots(m.diff)+'</div></div>'+right+'</div>';
+  const right = r ? '<span class="res">'+chip(r.pens ? (r.won ? 'W' : 'L') : r.outcome)+' <b>'+r.us+'–'+r.them+'</b></span>' : (m.date && m.date >= t && m.date !== t && typeof m.k === 'number' ? '<button class="link small" data-move="'+m.k+'">Move</button>' : m.date === t ? '<span class="tag small">Today</span>' : '');
+  return '<div class="frow'+(r ? ' played' : '')+(isDerby(s, m) ? ' derby' : '')+'" '+(r ? 'data-report="'+m.k+'" role="button" tabindex="0"' : '')+'><span class="fk">'+(typeof m.k === 'number' ? m.k + 1 : m.k)+'</span><div class="fmid"><div>'+teamLine(s, m.opp)+' <span class="muted small">'+(m.neutral ? 'Wembley' : m.home ? 'H' : 'A')+'</span>'+derbyTag(s, m)+'</div><div class="muted small">'+when+', Workout '+m.workout+' '+dots(m.diff)+'</div></div>'+right+'</div>';
 }
 function roundHtml(s, k){
   return '<div class="round">' + s.rounds[k].map((p, j) => { const sc = s.results[k][j], mine = p[0] === 0 || p[1] === 0;
@@ -263,19 +278,19 @@ function roundHtml(s, k){
 function renderClub(){
   const g = G(), s = SEASON(), c = myClub(), me = E.table(s).find(x => x.i === 0), r = ratings();
   const order = ['Engine','Strength','Fuel','Recovery','Mind','Discipline'];
-  let html = '<div class="clubhead">'+badge(c.id, 64)+'<div><b>'+esc(c.name)+'</b><span class="muted">Manager: '+esc(g.profile.name)+'</span><span class="muted">'+esc(divName(s))+', season '+s.n+', focus: '+esc(E.FOCI[s.focus].name.toLowerCase())+'</span></div></div>';
+  let html = '<div class="clubhead">'+badge(c.id, 64)+'<div><b>'+esc(c.name)+'</b><span class="muted">Manager: '+esc(g.profile.name)+(g.rival ? ', rival: '+esc(club(g.rival).short) : '')+'</span><span class="muted">'+esc(divName(s))+', season '+s.n+', focus: '+esc(E.FOCI[s.focus].name.toLowerCase())+'</span></div></div>';
   html += '<div class="stats four"><div class="stat"><div class="v">'+(s.matches.some(m => m.result) ? ord(me.pos) : '–')+'</div><div class="l">Position</div></div><div class="stat"><div class="v">'+me.pts+'</div><div class="l">Points</div></div><div class="stat"><div class="v">'+me.w+'-'+me.d+'-'+me.l+'</div><div class="l">W-D-L</div></div><div class="stat"><div class="v">'+(g.confidence == null ? 70 : g.confidence)+'</div><div class="l">Board</div></div></div>';
   html += '<h2>Manager card</h2><div class="card '+r.tier+'" role="img" aria-label="Manager card: overall '+r.overall+'"><div class="head"><div><div class="ovr">'+r.overall+'</div><div class="tier">'+r.tier[0].toUpperCase()+r.tier.slice(1)+'</div></div>'+badge(c.id, 50)+'</div>' +
     '<div class="nm">'+esc(g.profile.name)+'</div><div class="club">'+esc(c.short)+', '+esc(divName(s))+'</div><div class="attrs">' + order.map(k => '<div class="attr"><b>'+r.attrs[k]+'</b><span>'+k+'</span></div>').join('') + '</div></div>' +
     '<p class="small muted" style="text-align:center;margin-top:12px">Ratings move with the last two to four weeks. Silver from 60, gold from 75.</p>';
-  html += '<h2>Boardroom</h2>' + (g.board.length ? '<div class="minutes">' + g.board.slice().reverse().map((b, i) => '<button class="mrow" data-minutes="'+(g.board.length - 1 - i)+'"><span><b>'+fmtDay(b.date)+'</b><span class="muted small">'+(b.rating ? 'Your rating '+b.rating+' of 5' : 'Matchdays booked')+(b.record ? ', week '+b.record.join('-') : '')+'</span></span><span class="conf">'+b.confidence+'</span></button>').join('') + '</div>' : '<p class="muted">Minutes from each Sunday board meeting are filed here.</p>');
+  html += '<div class="row-btns"><button class="btn ghost" data-view="boardroom">Boardroom</button><button class="btn ghost" data-view="medical">Medical room</button>'+(g.rival ? '' : '<button class="btn ghost" data-rival>Choose a rival</button>')+'</div>';
   html += '<h2>Trophy cabinet</h2>' + trophies().sort((a, b) => (b.won ? 1 : 0) - (a.won ? 1 : 0)).map(x => '<div class="trophy'+(x.won ? '' : ' locked')+'">'+cupSvg(!!x.won)+'<div><div class="tn">'+esc(x.name)+'</div><div class="th">'+(x.won ? 'Won '+fmtDay(x.won) : esc(x.how))+'</div></div></div>').join('');
   const past = g.seasons.filter(x => x.final);
   if (past.length) html += '<h2>History</h2>' + past.map(x => '<div class="hrow"><b>Season '+x.n+'</b><span>'+esc(divName(x))+'</span><span>'+ord(x.final.pos)+', '+x.final.pts+' pts</span><span class="muted">'+({up: 'Promoted', down: 'Relegated', champions: 'Champions', top: 'Top three'}[x.final.zone] || '')+'</span></div>').join('');
   const ph = s.status === 'live' && nextOpen() ? E.phaseOf(nextOpen().k) : null;
   html += '<h2>The programme</h2><p>'+(ph ? '<b>'+esc(ph.name)+'.</b> '+esc(ph.aim) : 'Off-season.')+'</p><p class="muted small">Workouts A and B alternate on matchdays. Big games line up with the heavy phases; the weakest opponents arrive in the winter-break deload.</p>' +
     '<details class="explain"><summary>How a match is decided</summary><p class="small">Each matchday gets a performance score out of 100 from everything you logged. This season\'s focus sets the weights:</p><dl>' +
-    Object.entries(E.FOCI[s.focus].w).map(([k, w]) => '<dt>'+PART[k].label+': '+w+'</dt><dd>'+({gym: 'Full session 90%, standard 80%, floor 40%, missed 0 and an automatic defeat. Logging sets and setting a best add the rest.', fuel: 'Protein target (most of it), at least two foods logged, and a home-cooked dinner.', move: 'Steps against your target, or an evening walk or extra training.', rest: 'In bed by '+bedBy()+' the night before.', check: 'Weigh-in, plus mood and energy.', prep: 'How many of the four daily basics you hit on the training days since your last match.'})[k]+'</dd>').join('') +
+    Object.entries(E.FOCI[s.focus].w).map(([k, w]) => '<dt>'+PART[k].label+': '+w+'</dt><dd>'+({gym: 'Full session 85%, standard 75%, floor 40%, missed 0 and an automatic defeat. Logging most of your sets adds 10%. '+(progressMode() === 'form' ? 'This season the last 5% is for logging reps in reserve: form and honesty over heavy weights.' : 'Now you have been promoted, the last 5% is for a new best.'), fuel: 'Protein target (half of it), calories within about 12% of your target, at least two foods logged, and a home-cooked dinner.', move: 'Steps against your target, or an evening walk or extra training.', rest: 'In bed by '+bedBy()+' the night before.', check: 'Weigh-in, plus mood and energy.', prep: 'How many of the four daily basics you hit on the training days since your last match.'})[k]+'</dd>').join('') +
     '</dl><p class="small">The opponent sets the bar: weaker sides need less, the best teams need a near-perfect day, and away games are a little harder. A small amount of luck decides the close ones. Goals are credited to what you did well; goals against come from what slipped.</p></details>';
   html += '<div class="row-btns" style="margin-top:26px"><button class="btn ghost" data-view="settings">Settings</button></div>';
   $('#v-club').innerHTML = html;

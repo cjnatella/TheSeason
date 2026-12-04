@@ -30,7 +30,7 @@
     { from: 20, to: 34, key: 'spring', name: 'Spring push', aim: 'Heavier and harder. Finish sets with one or two reps left.' },
     { from: 35, to: 37, key: 'runin', name: 'The run-in', aim: 'Peak. Beat your best numbers in the biggest games of the season.' }
   ];
-  const phaseOf = k => PHASES.find(p => k >= p.from && k <= p.to) || PHASES[0];
+  const phaseOf = k => typeof k !== 'number' ? PHASES[4] : (PHASES.find(p => k >= p.from && k <= p.to) || PHASES[0]);
 
   /* ---------- training programme ---------- */
   const FOCI = {
@@ -77,7 +77,7 @@
       if (l.hold) { r = '2 × 20–45 s'; progress = 'Add 5 seconds a session, up to 45.'; }
       if (l.core) { r = '2 × 8 each side'; progress = 'Slow it down before adding reps.'; }
       if (l.bw) { r = '2 × 10–15'; progress = 'Hold a plate once 15 feels easy.'; }
-      return { name: l.n, rx: r, progress, sets: Number((/^(\d+)/.exec(r) || [0, 2])[1]), main: !!l.main, timed: !!(l.carry || l.hold || l.core) };
+      return { name: l.n, step: l.step || '', rx: r, progress, sets: Number((/^(\d+)/.exec(r) || [0, 2])[1]), main: !!l.main, timed: !!(l.carry || l.hold || l.core) };
     });
     let out = ex;
     if (size === 'Standard') out = ex.slice(0, 4).map(e => Object.assign({}, e, { rx: e.rx.replace(/^(\d+)/, m => String(Math.max(2, Number(m) - 1))), sets: Math.max(2, e.sets - 1) }));
@@ -94,7 +94,11 @@
   // clubs: the full club list; carry: [{id, s}] clubs that move with the user (promoted or relegated together)
   function buildSeason(opts) {
     const r = rng(opts.seed + ':build');
-    const carry = opts.carry || [];
+    const carry = (opts.carry || []).slice();
+    if (opts.rival && opts.rival !== opts.userClub && !carry.some(c => c.id === opts.rival)) {
+      const rc = opts.clubs.find(c => c.id === opts.rival);
+      if (rc) carry.push({ id: rc.id, s: Math.max(.85, Math.min(1.3, 1.05 + .08 * (opts.tier - rc.tier))) });
+    }
     const carryIds = carry.map(c => c.id);
     const pool = opts.clubs.filter(c => c.tier === opts.tier && c.id !== opts.userClub && carryIds.indexOf(c.id) < 0);
     const need = HALF - carry.length;
@@ -155,14 +159,21 @@
   function perform(x) {
     const W = (FOCI[x.focus] || FOCI.composition).w;
     const st = x.session && x.session.status;
-    const gymBase = { full: 0.9, standard: 0.8, floor: 0.4 }[st] || 0;
-    const gym = Math.min(1, gymBase + (gymBase && x.session.logged ? 0.05 : 0) + (gymBase && x.session.pb ? 0.05 : 0));
+    // the session: size first; then logging the sets; then either form (season one) or a new best (once promoted)
+    const gymBase = { full: 0.85, standard: 0.75, floor: 0.4 }[st] || 0;
+    const ses = x.session || {};
+    const logBonus = !gymBase ? 0 : ses.loggedShare >= 0.75 ? 0.1 : ses.logged ? 0.05 : 0;
+    const extra = !gymBase ? 0 : x.mode === 'progress' ? (ses.pb ? 0.05 : 0) : (ses.rir ? 0.05 : 0);
+    const gym = Math.min(1, gymBase + logBonus + extra);
+    // food: protein, then calories against the target, logging, and cooking at home
     let protein = 0;
-    if (x.proteinHit) protein = 0.7;
-    else if (x.foodN > 0 && x.proteinTarget) protein = 0.7 * Math.min(1, (x.proteinG || 0) / x.proteinTarget) * 0.85;
-    const fuel = Math.min(1, protein + (x.foodN >= 2 ? 0.15 : 0) + (x.cooked ? 0.15 : 0));
+    if (x.proteinHit) protein = 0.5;
+    else if (x.foodN > 0 && x.proteinTarget) protein = 0.5 * Math.min(1, (x.proteinG || 0) / x.proteinTarget) * 0.85;
+    let cal = 0;
+    if (x.foodN >= 2 && x.kcalTarget && x.kcal) { const r = x.kcal / x.kcalTarget; cal = r >= 0.88 && r <= 1.12 ? 0.2 : r >= 0.75 && r <= 1.25 ? 0.1 : 0; }
+    const fuel = Math.min(1, protein + cal + (x.foodN >= 2 ? 0.15 : 0) + (x.cooked ? 0.15 : 0));
     const stepShare = x.steps != null && x.stepTarget ? Math.min(1, x.steps / x.stepTarget) : 0;
-    const move = x.walk ? 1 : Math.pow(stepShare, 1.3);
+    const move = x.walk ? Math.max(0.85, Math.pow(stepShare, 1.3)) : Math.pow(stepShare, 1.3);
     const rest = x.bed ? 1 : 0;
     const check = (x.weighed ? 0.4 : 0) + (x.moodEnergy ? 0.6 : 0);
     const prep = x.prep == null ? 0.5 : x.prep;
@@ -241,12 +252,81 @@
   function zone(tier, pos) {
     if (pos <= PROMOTE) return tier === 0 ? (pos === 1 ? 'champions' : 'top') : 'up';
     if (pos > N - RELEGATE && tier < 3) return 'down';
+    if (tier > 0 && pos >= 4 && pos <= 7) return 'po';
     return '';
   }
   function finish(season) {
     const t = table(season), me = t.find(x => x.i === 0);
-    season.status = 'ended';
-    season.final = { pos: me.pos, pts: me.pts, w: me.w, d: me.d, l: me.l, gf: me.gf, ga: me.ga, zone: zone(season.tier, me.pos), table: t.map(x => ({ id: x.id, pos: x.pos, pts: x.pts, s: season.teams[x.i].s })) };
+    const z = zone(season.tier, me.pos);
+    season.final = { pos: me.pos, pts: me.pts, w: me.w, d: me.d, l: me.l, gf: me.gf, ga: me.ga, zone: z === 'po' ? '' : z, table: t.map(x => ({ id: x.id, pos: x.pos, pts: x.pts, s: season.teams[x.i].s })) };
+    if (season.tier > 0) setupPlayoffs(season);
+    season.status = season.po && season.po.matches.length ? 'playoffs' : 'ended';
+  }
+
+  /* ---------- play-offs: 4th v 7th and 5th v 6th, single legs, then the final at Wembley ---------- */
+  function knockout(sa, sb, r) {
+    const g = simGame(sa, sb, r);
+    if (g[0] !== g[1]) return { g, w: g[0] > g[1] ? 0 : 1 };
+    return { g, w: r() < sa / (sa + sb) ? 0 : 1, pens: true };
+  }
+  function poMatch(season, k, opp, home, workout) {
+    const diff = season.teams[opp].diff;
+    return { k, opp, home: k === 'F' ? true : home, neutral: k === 'F', diff, D: Math.round(TIER_BASE[season.tier] + SPREAD * diff + (k === 'F' ? 4 : home ? 1 : AWAY + 1)), workout, date: null, result: null };
+  }
+  function finalAI(season, r) {
+    const po = season.po, a = po.semiRes[0].w, b = po.semiRes[1].w;
+    const k = knockout(season.teams[a].s, season.teams[b].s, r);
+    po.finalRes = { teams: [a, b], g: k.g, w: k.w ? b : a, pens: k.pens };
+    po.winner = po.finalRes.w;
+  }
+  function setupPlayoffs(season) {
+    const t = table(season), seeds = t.slice(3, 7).map(x => x.i);
+    const po = season.po = { seeds, semis: [[seeds[0], seeds[3]], [seeds[1], seeds[2]]], semiRes: [null, null], finalRes: null, matches: [], winner: null };
+    const r = rng(season.seed + ':po');
+    po.semis.forEach((p, j) => { if (p[0] !== 0 && p[1] !== 0) { const k = knockout(season.teams[p[0]].s, season.teams[p[1]].s, r); po.semiRes[j] = { g: k.g, w: k.w ? p[1] : p[0], pens: k.pens }; } });
+    const mine = po.semis.findIndex(p => p.indexOf(0) >= 0);
+    const lastW = season.matches[ROUNDS - 1].workout;
+    if (mine < 0) finalAI(season, r);
+    else { const p = po.semis[mine]; po.matches.push(poMatch(season, 'SF', p[0] === 0 ? p[1] : p[0], p[0] === 0, lastW === 'A' ? 'B' : 'A')); }
+  }
+  // decides a knockout match: a draw goes to penalties
+  function resolvePO(season, m, perf, extra) {
+    const r = rng(season.seed + ':po:' + m.k);
+    const luck = round1((r() * 2 - 1) * 5);
+    const margin = round1(perf.P - m.D + luck);
+    const base = decide(Object.assign({}, season, { matches: [m], seed: season.seed + ':po' + m.k }), 0, perf);
+    const res = Object.assign(base, extra || {});
+    res.won = res.outcome === 'W';
+    if (res.outcome === 'D') {
+      const shoot = margin + (r() * 2 - 1) * 6;
+      res.won = !perf.missed && shoot >= 0;
+      res.pens = res.won ? (r() < .5 ? '4–3' : '5–4') : (r() < .5 ? '3–4' : '4–5');
+    }
+    res.events = goalEvents(res, season.seed + ':poev:' + m.k);
+    m.result = res;
+    const po = season.po;
+    if (m.k === 'SF') {
+      const j = po.semis.findIndex(p => p.indexOf(0) >= 0);
+      po.semiRes[j] = { g: m.home ? [res.us, res.them] : [res.them, res.us], w: res.won ? 0 : m.opp, pens: !!res.pens };
+      if (res.won) po.matches.push(poMatch(season, 'F', po.semiRes[1 - j].w, true, m.workout === 'A' ? 'B' : 'A'));
+      else { finalAI(season, r); season.status = 'ended'; }
+    } else {
+      po.finalRes = { teams: [0, m.opp], g: [res.us, res.them], w: res.won ? 0 : m.opp, pens: !!res.pens };
+      po.winner = po.finalRes.w;
+      season.final.zone = res.won ? 'up' : '';
+      season.final.playoff = res.won ? 'won' : 'lost';
+      season.status = 'ended';
+    }
+    return res;
+  }
+  // put a rival into a season that has already started, in the slot closest to their strength
+  function swapRival(season, rivalId, clubs) {
+    if (season.teams.some(t => t.id === rivalId)) return false;
+    const rc = clubs.find(c => c.id === rivalId); if (!rc) return false;
+    const want = Math.max(.85, Math.min(1.3, 1.05 + .08 * (season.tier - rc.tier)));
+    let best = 1; season.teams.forEach((t, i) => { if (i && Math.abs(t.s - want) < Math.abs(season.teams[best].s - want)) best = i; });
+    season.teams[best].id = rivalId;
+    return true;
   }
   // The next division and who comes with you
   function nextTier(season) {
@@ -282,5 +362,5 @@
   const round1 = v => Math.round(v * 10) / 10;
   const round2 = v => Math.round(v * 100) / 100;
 
-  root.Engine = { N, ROUNDS, HALF, TIER_BASE, FOCI, PHASES, phaseOf, programme, buildSeason, perform, decide, resolve, playRound, table, zone, finish, nextTier, carryFor, boardWeek, confidence, verdict, rng, hash };
+  root.Engine = { N, ROUNDS, HALF, TIER_BASE, FOCI, PHASES, phaseOf, programme, buildSeason, perform, decide, resolve, resolvePO, swapRival, playRound, table, zone, finish, nextTier, carryFor, boardWeek, confidence, verdict, rng, hash };
 })(typeof window !== 'undefined' ? window : globalThis);
