@@ -13,6 +13,7 @@ const state = {
   queue: LS.get('queue', []),
   game: LS.get('game', null),
   backup: LS.get('backup', ''),
+  demo: LS.get('demo', null),
   view: 'home', logDate: null, leagueTab: 'table',
   syncing: false, lastError: '',
   sess: null, food: null, ob: null, bm: null, draft: null, sheet: null
@@ -312,6 +313,10 @@ function ratings(){
 
 /* ---------- API and sync ---------- */
 async function api(method, payload){
+  if (state.demo && method !== 'GET') return demoPost(payload);
+  return realApi(method, payload);
+}
+async function realApi(method, payload){
   const c = state.cfg;
   if (!c.url || !c.token) throw new Error('not-configured');
   let res;
@@ -341,13 +346,17 @@ function normalise(d){
   return d;
 }
 function setData(d){
-  if (d && d.game) {
-    try {
-      const remote = JSON.parse(d.game);
-      if (remote && (!G() || (remote.rev || 0) > (G().rev || 0))) { state.game = remote; LS.set('game', remote); }
-    } catch(e){}
-    delete d.game;
+  if (d && d.__sandbox) { delete d.__sandbox; state.data = normalise(d); LS.set('data', state.data); return; }
+  let remote = null;
+  if (d && d.game) { try { remote = JSON.parse(d.game); } catch(e){} delete d.game; }
+  if (state.demo) {
+    // a demo started from the sheet ends when the sheet's flag is cleared; otherwise the sandbox is left alone
+    if (state.demo.remote && !(remote && remote.demoMode === state.demo.id)) exitDemo();
+    else return;
   }
+  if (remote && remote.demoMode && remote.demoMode !== LS.get('demoDone', '')) { enterDemo(remote.demoMode, remote, normalise(d)); return; }
+  if (remote) delete remote.demoMode;
+  if (remote && (!G() || (remote.rev || 0) > (G().rev || 0))) { state.game = remote; LS.set('game', remote); }
   state.data = normalise(d); LS.set('data', state.data);
 }
 function setBackup(v){ state.backup = v; LS.set('backup', v); }
@@ -401,4 +410,51 @@ function applyLocal(p){
   if (p.action === 'day'){ const r = dayRow(p.date); if (r) Object.assign(r, p.fields); }
   if (p.action === 'food_add'){ D().foodLog.push(Object.assign({row: null, date: p.date}, p.entry)); }
   LS.set('data', D());
+}
+
+/* ---------- demo mode: a fresh club in a sandbox. Nothing reaches the sheet or the calendar, and your own club comes back afterwards ---------- */
+const LOGGED = ['weight', 'steps', 'mood', 'energy', 'spend', 'calories', 'notes', 'proteinG', 'basics', 'tg', 'trend'];
+function demoData(d){
+  const c = JSON.parse(JSON.stringify(d || {settings: {}, daily: [], foods: [], foodLog: [], lifts: []}));
+  normalise(c);
+  c.daily.forEach(r => { LOGGED.forEach(k => { if (k in r) r[k] = ''; }); ['walk', 'protein', 'bed', 'cooked'].forEach(k => { if (k in r) r[k] = false; }); });
+  c.foodLog = []; c.lifts = []; c.fetchedAt = new Date().toISOString(); delete c.game;
+  return c;
+}
+function enterDemo(id, remoteGame, freshData){
+  if (state.demo) return;
+  let real = G();
+  if (remoteGame && (!real || (remoteGame.rev || 0) > (real.rev || 0))) { real = Object.assign({}, remoteGame); delete real.demoMode; }
+  LS.set('real', {game: real, data: state.data, queue: state.queue});
+  state.demo = {id, remote: !!remoteGame, since: new Date().toISOString()}; LS.set('demo', state.demo);
+  state.game = null; LS.set('game', null);
+  state.queue = []; LS.set('queue', []);
+  state.data = demoData(freshData || state.data); LS.set('data', state.data);
+  state.ob = null; state.view = 'home';
+}
+function exitDemo(){
+  if (!state.demo) return;
+  const real = LS.get('real', null) || {};
+  LS.set('demoDone', state.demo.id);
+  state.demo = null;
+  try { localStorage.removeItem('season.demo'); localStorage.removeItem('season.real'); } catch(e){}
+  state.game = real.game || null; LS.set('game', state.game);
+  state.queue = real.queue || []; LS.set('queue', state.queue);
+  if (real.data) { state.data = real.data; LS.set('data', state.data); }
+  state.ob = null; document.body.classList.remove('onboarding');
+  const ob = $('#ob'); if (ob) { ob.hidden = true; ob.innerHTML = ''; }
+  if (typeof closeSheetQuiet === 'function') closeSheetQuiet();
+  state.view = 'home';
+}
+let demoRow = 0;
+function demoTotals(iso){ const t = foodTotals(iso), r = dayRow(iso); if (!r) return; r.calories = t.n ? Math.round(t.kcal) : ''; if (t.n) r.protein = t.protein >= proteinTarget(); }
+function demoPost(p){
+  const d = D(); if (!d) return {__sandbox: true};
+  if (p.action === 'day') { const r = dayRow(p.date); if (r) Object.keys(p.fields || {}).forEach(k => { let v = p.fields[k]; if (['walk', 'protein', 'bed', 'cooked'].includes(k)) v = v === true; else if (v === null || v === undefined) v = ''; r[k] = v; }); }
+  if (p.action === 'food_add') { d.foodLog.push(Object.assign({}, p.entry, {row: -(++demoRow + Date.now() % 1e7), date: p.date})); demoTotals(p.date); }
+  if (p.action === 'food_delete') { d.foodLog = d.foodLog.filter(e => !(e.row === p.row && e.date === p.date)); demoTotals(p.date); }
+  if (p.action === 'food_save' && p.food) d.foods.push({food: p.food.food, serving: p.food.serving || '1 serving', protein: Number(p.food.protein) || 0, kcal: Number(p.food.kcal) || 0, source: 'Saved'});
+  if (p.action === 'lifts') (p.sets || []).forEach(x => d.lifts.push({date: p.date, session: p.session, exercise: x.exercise, set: x.set, weight: x.weight, reps: x.reps, rir: x.rir, e1rm: (num(x.weight) && num(x.reps)) ? Math.round(num(x.weight) * (1 + num(x.reps) / 30) * 10) / 10 : '', notes: ''}));
+  d.fetchedAt = new Date().toISOString();
+  return Object.assign(JSON.parse(JSON.stringify(d)), {__sandbox: true});
 }

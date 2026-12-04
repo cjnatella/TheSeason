@@ -93,6 +93,8 @@ document.addEventListener('click', e => {
   if (d.toggle) { const k = d.toggle; state.draft[k] = !state.draft[k]; b.setAttribute('aria-pressed', state.draft[k]); b.querySelector('.tick').classList.toggle('on', state.draft[k]); return; }
   if (d.seg) { const k = d.seg, v = Number(d.v); state.draft[k] = state.draft[k] === v ? null : v; b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-checked', Number(x.dataset.v) === state.draft[k])); return; }
   // settings
+  if (d.demo === 'start') { enterDemo('local-' + Date.now(), null, null); toast('Demo started. Nothing is saved to your sheet.'); return show('home'); }
+  if (d.demo === 'end') { exitDemo(); toast('Demo ended. Your club is back.'); show('home'); return refresh(true); }
   if (d.reset === 'arm') { state.resetArm = true; return renderSettings(); }
   if (d.reset === 'go') { state.resetArm = false; state.game = {cleared: true, rev: (G() && G().rev || 0) + 1}; LS.set('game', state.game); pushGame(); state.ob = null; return show('home'); }
 });

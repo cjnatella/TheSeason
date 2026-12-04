@@ -352,30 +352,158 @@ function animateCrowd(t) {
   });
   S.crowd.instanceMatrix.needsUpdate = true;
 }
+/* ---------- players: jointed footballers built from instanced parts, posed every frame ---------- */
+const PK = 1.7;   // drawn a little larger than life so they read from the TV gantry
+const SKIN = ['#F3CDAE', '#E6B48F', '#CD9874', '#AC7552', '#82553A', '#5E3C28'];
+const HAIR = ['#17110D', '#2A1C13', '#3F2A1C', '#62432A', '#9C7448', '#C9A46A', '#101010'];
+const BOOTS = ['#111214', '#111214', '#F2F2F2', '#E8442E', '#1F6FEB', '#F5D90A', '#111214'];
+const hang = (g, len) => { g.translate(0, -len / 2, 0); return g; };
+const capsule = (r, len) => hang(new THREE.CapsuleGeometry(r, len, 4, 12), len + 2 * r);
+const latheShape = (pts, depth, seg = 20) => { const g = new THREE.LatheGeometry(pts.map(([y, r]) => new THREE.Vector2(r, y)), seg); g.scale(1, 1, depth); g.computeVertexNormals(); return g; };
 function buildPlayers() {
-  const body = new THREE.CapsuleGeometry(.42, 1.25, 3, 8); body.translate(0, 1.05, 0);
-  S.players = new THREE.InstancedMesh(body, new THREE.MeshStandardMaterial({ roughness: .6 }), 22);
-  S.heads = new THREE.InstancedMesh(new THREE.SphereGeometry(.3, 10, 8), new THREE.MeshStandardMaterial({ color: '#C99A78', roughness: .7 }), 22);
-  S.players.castShadow = true; S.players.frustumCulled = S.heads.frustumCulled = false;
-  S.ball = new THREE.Mesh(new THREE.SphereGeometry(.45, 16, 12), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .4, emissive: '#ffffff', emissiveIntensity: .2 }));
+  const kitM = new THREE.MeshStandardMaterial({ roughness: .62 });
+  const skinM = new THREE.MeshStandardMaterial({ roughness: .58 });
+  const hairM = new THREE.MeshStandardMaterial({ roughness: .9 });
+  const bootM = new THREE.MeshStandardMaterial({ roughness: .4, metalness: .1 });
+  const g = (fn) => fn();
+  const defs = {
+    torso: [latheShape([[0, .146], [.1, .152], [.22, .166], [.34, .184], [.42, .198], [.47, .2], [.505, .182], [.53, .13], [.548, .07], [.56, .052]], .64), kitM, 1, true],
+    shorts: [latheShape([[.075, .15], [0, .158], [-.09, .166], [-.16, .17]], .72), kitM, 1, true],
+    shortLeg: [hang(new THREE.CylinderGeometry(.092, .088, .17, 14), .17), kitM, 2, true],
+    thigh: [capsule(.066, .3), skinM, 2, true],
+    shin: [capsule(.053, .3), kitM, 2, true],
+    boot: [g(() => { const b = new THREE.BoxGeometry(.098, .072, .27, 1, 1, 2); b.translate(0, -.03, .048); return b; }), bootM, 2, true],
+    arm: [capsule(.054, .19), kitM, 2, true],
+    fore: [capsule(.042, .17), skinM, 2, false],
+    hand: [g(() => { const h = new THREE.SphereGeometry(.05, 10, 8); h.scale(.72, 1.15, .58); return h; }), skinM, 2, false],
+    neck: [g(() => { const n = new THREE.CylinderGeometry(.05, .058, .15, 12); n.translate(0, .075, 0); return n; }), skinM, 1, false],
+    head: [g(() => { const h = new THREE.SphereGeometry(.112, 20, 16); h.scale(.86, 1.1, .97); return h; }), skinM, 1, true],
+    hair: [g(() => { const h = new THREE.SphereGeometry(.119, 20, 10, 0, Math.PI * 2, 0, Math.PI * .5); h.scale(.9, 1.06, 1.03); h.rotateX(-.45); h.translate(0, .014, -.01); return h; }), hairM, 1, false],
+    nose: [g(() => { const n = new THREE.BoxGeometry(.026, .044, .036); n.translate(0, -.014, .104); return n; }), skinM, 1, false],
+    ears: [g(() => { const e = new THREE.SphereGeometry(.024, 8, 6); e.scale(.5, 1, .8); const a = e.clone(); a.translate(.096, -.005, 0); e.translate(-.096, -.005, 0); return mergeTwo(a, e); }), skinM, 1, false]
+  };
+  S.players = new THREE.Group(); S.pl = { mesh: {}, mult: {}, anim: [] };
+  Object.entries(defs).forEach(([k, [geo, m, mult, shadow]]) => {
+    const im = new THREE.InstancedMesh(geo, m, 22 * mult);
+    im.castShadow = shadow; im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    for (let i = 0; i < 22 * mult; i++) im.setColorAt(i, new THREE.Color('#ffffff'));
+    S.pl.mesh[k] = im; S.pl.mult[k] = mult; S.players.add(im);
+  });
+  for (let i = 0; i < 22; i++) S.pl.anim.push({ phase: Math.random() * 6, speed: 0, face: 0, cel: 0, init: false });
+  S.ball = new THREE.Mesh(new THREE.IcosahedronGeometry(.3, 2), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .45, emissive: '#ffffff', emissiveIntensity: .12, flatShading: true }));
   S.ball.castShadow = true;
-  S.players.visible = S.heads.visible = S.ball.visible = false;
-  S.scene.add(S.players, S.heads, S.ball);
+  S.players.visible = S.ball.visible = false;
+  S.scene.add(S.players, S.ball);
+}
+function mergeTwo(a, b) {
+  const pa = a.attributes.position.array, pb = b.attributes.position.array, na = a.attributes.normal.array, nb = b.attributes.normal.array;
+  const ia = a.index.array, ib = b.index.array, off = a.attributes.position.count;
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute([...pa, ...pb], 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute([...na, ...nb], 3));
+  out.setIndex([...ia, ...Array.from(ib, x => x + off)]);
+  return out;
+}
+const hexDist = (a, b) => { const x = new THREE.Color(a), y = new THREE.Color(b); return Math.hypot(x.r - y.r, x.g - y.g, x.b - y.b); };
+const lum = c => { const x = new THREE.Color(c); return .3 * x.r + .59 * x.g + .11 * x.b; };
+// home kit: shirt in the first colour, shorts in the second; the away side changes if the shirts would clash
+function kitsFor(home, away) {
+  const hc1 = home.c1 || '#C8102E', hc2 = home.c2 || '#ffffff';
+  const hk = { shirt: hc1, shorts: hexDist(hc1, hc2) < .25 ? (lum(hc1) > .5 ? '#16181D' : '#F4F4F4') : hc2, socks: hc1 };
+  let as = away.c1 || '#1D428A', ash = away.c2 || '#ffffff';
+  if (hexDist(as, hc1) < .45) { const alt = [ash, '#F4F4F4', '#16213A', '#E9C531']; as = alt.find(c => hexDist(c, hc1) >= .5) || '#F4F4F4'; ash = hexDist(as, '#F4F4F4') < .3 ? '#16213A' : '#F4F4F4'; }
+  const ak = { shirt: as, shorts: hexDist(as, ash) < .25 ? (lum(as) > .5 ? '#16181D' : '#F4F4F4') : ash, socks: as };
+  return [hk, ak];
+}
+function dressPlayers(home, away) {
+  const [hk, ak] = kitsFor(home, away);
+  const gks = [{ shirt: '#22A866', shorts: '#16181D', socks: '#22A866' }, { shirt: hexDist('#E8C43A', hk.shirt) < .3 ? '#7B3FC4' : '#E8C43A', shorts: '#16181D', socks: '#E8C43A' }];
+  const seed = (S.club && S.club.code || 'X').charCodeAt(0);
+  const set = (k, idx, c) => S.pl.mesh[k].setColorAt(idx, new THREE.Color(c));
+  for (let t = 0; t < 2; t++) for (let i = 0; i < 11; i++) {
+    const n = t * 11 + i, kit = i === 0 ? gks[t] : (t ? ak : hk);
+    const r = (k) => Math.abs(Math.sin((n + 1) * 12.9898 + k * 78.233 + seed) * 43758.5453) % 1;
+    const skin = SKIN[Math.floor(r(1) * SKIN.length)], hair = HAIR[Math.floor(r(2) * HAIR.length)], boot = BOOTS[Math.floor(r(3) * BOOTS.length)];
+    ['torso', 'shorts', 'neck', 'head', 'hair', 'nose', 'ears'].forEach(k => set(k, n, { torso: kit.shirt, shorts: kit.shorts, hair }[k] || skin));
+    for (let side = 0; side < 2; side++) {
+      const j = n * 2 + side;
+      set('shortLeg', j, kit.shorts); set('thigh', j, skin); set('shin', j, kit.socks); set('boot', j, boot);
+      set('arm', j, kit.shirt); set('fore', j, i === 0 ? kit.shirt : skin); set('hand', j, i === 0 ? '#F0F0F0' : skin);
+    }
+    S.pl.anim[n] = { phase: r(4) * 6, speed: 0, face: 0, cel: 0, init: false };
+  }
+  Object.values(S.pl.mesh).forEach(m => { m.instanceColor.needsUpdate = true; });
+}
+const _J = { t: new THREE.Matrix4(), root: new THREE.Matrix4(), hip: new THREE.Matrix4(), torso: new THREE.Matrix4(), head: new THREE.Matrix4(), a: new THREE.Matrix4(), b: new THREE.Matrix4(), c: new THREE.Matrix4(), q: new THREE.Quaternion(), v: new THREE.Vector3(), s: new THREE.Vector3(PK, PK, PK), up: new THREE.Vector3(0, 1, 0) };
+function jt(out, parent, x, y, z, rx, rz, ry) {
+  out.copy(parent).multiply(_J.t.makeTranslation(x, y, z));
+  if (ry) out.multiply(_J.t.makeRotationY(ry));
+  if (rx) out.multiply(_J.t.makeRotationX(rx));
+  if (rz) out.multiply(_J.t.makeRotationZ(rz));
+  return out;
+}
+function posePlayers(dt, t) {
+  const sim = S.sim, M = S.pl.mesh;
+  sim.P.forEach((p, n) => {
+    const a = S.pl.anim[n];
+    if (!a.init) { a.px = p.x; a.pz = p.z; a.face = p.face || 0; a.init = true; }
+    const sp = dt > 0 ? Math.hypot(p.x - a.px, p.z - a.pz) / dt : 0; a.px = p.x; a.pz = p.z;
+    a.speed += (Math.min(sp, 12) - a.speed) * Math.min(1, dt * 6);
+    let df = (p.face || 0) - a.face; df = Math.atan2(Math.sin(df), Math.cos(df)); a.face += df * Math.min(1, dt * 8);
+    const celebrating = sim.celebrate > 0 && p.team === sim.celebrateTeam;
+    a.cel += ((celebrating ? 1 : 0) - a.cel) * Math.min(1, dt * 4);
+    const move = clamp01(a.speed / 1.4), run = clamp01((a.speed - 2.6) / 4), cel = a.cel;
+    a.phase += dt * (move ? 4.2 + a.speed * .9 : 0);
+    const ph = a.phase, keeper = p.i === 0 && !sim.walk;
+    const ready = keeper ? (1 - move) : 0;   // goalkeeper set position when standing
+    const lean = .04 + .2 * run + .32 * ready - .08 * cel, twist = .14 * run * Math.sin(ph);
+    const bob = (.025 + .06 * run) * move * Math.abs(Math.cos(ph)) + Math.abs(Math.sin(t * 7.5 + n)) * .32 * cel - .06 * ready;
+    _J.q.setFromAxisAngle(_J.up, a.face); _J.v.set(p.x, bob * PK, p.z);
+    _J.root.compose(_J.v, _J.q, _J.s);
+    const hip = jt(_J.hip, _J.root, 0, .94, 0, 0, 0, -twist * .6);
+    M.shorts.setMatrixAt(n, hip);
+    const torso = jt(_J.torso, hip, 0, .035, 0, lean + Math.sin(t * 1.6 + n) * .015 * (1 - move), 0, twist);
+    M.torso.setMatrixAt(n, torso);
+    M.neck.setMatrixAt(n, jt(_J.a, torso, 0, .5, .008));
+    const head = jt(_J.head, torso, 0, .665, .018, -lean * .7 + Math.sin(t * .9 + n * 2) * .05 * (1 - move), 0, Math.sin(t * .6 + n) * .25 * (1 - move) * (1 - cel));
+    M.head.setMatrixAt(n, head); M.hair.setMatrixAt(n, head); M.nose.setMatrixAt(n, head); M.ears.setMatrixAt(n, head);
+    for (let side = 0; side < 2; side++) {
+      const sgn = side ? -1 : 1, lp = side ? ph + Math.PI : ph, j = n * 2 + side;
+      const swingT = (.28 * move + .42 * run) * (1 - cel * .6);
+      let thighA = -swingT * Math.sin(lp) - .45 * ready;
+      let knee = move * (.1 + (.45 + 1.0 * run) * Math.max(0, Math.cos(lp + .7))) + .62 * ready;
+      if (cel > .01) { const kick = Math.max(0, Math.sin(t * 7.5 + n + side * 1.6)); thighA -= kick * .5 * cel; knee += kick * .9 * cel; }
+      const thigh = jt(_J.a, hip, sgn * .092, -.06, 0, thighA, sgn * (.035 + .05 * ready));
+      M.shortLeg.setMatrixAt(j, thigh); M.thigh.setMatrixAt(j, thigh);
+      const shin = jt(_J.b, thigh, 0, -.42, 0, knee);
+      M.shin.setMatrixAt(j, shin);
+      M.boot.setMatrixAt(j, jt(_J.c, shin, 0, -.4, 0, -(thighA + knee) * .75 + .05 * run));
+      const swingA = (.22 * move + .6 * run) * Math.sin(lp);
+      const armX = swingA * (1 - cel) - 2.65 * cel - .75 * ready;
+      const elbow = -(.2 + .25 * move + 1.0 * run) * (1 - cel) - .25 * cel - .5 * ready;
+      const shoulder = jt(_J.a, torso, sgn * .206, .452, 0, armX, sgn * (.1 + .12 * run + .38 * cel + .25 * ready));
+      M.arm.setMatrixAt(j, shoulder);
+      const fore = jt(_J.b, shoulder, 0, -.29, 0, elbow);
+      M.fore.setMatrixAt(j, fore);
+      M.hand.setMatrixAt(j, jt(_J.c, fore, 0, -.268, 0));
+    }
+  });
+  Object.values(M).forEach(m => { m.instanceMatrix.needsUpdate = true; });
 }
 const FORM = [[0, -48], [-22, -34], [-8, -36], [8, -36], [22, -34], [-24, -16], [-8, -18], [8, -18], [24, -16], [-8, -2], [8, -2]];
-function startSim(homeKit, awayKit, homeGk, awayGk) {
+function startSim(home, away) {
   const P = [];
-  for (let t = 0; t < 2; t++) for (let i = 0; i < 11; i++) { const [fx, fz] = FORM[i]; const dir = t ? -1 : 1; P.push({ team: t, i, fx: fx, fz: fz * dir, x: fx, z: fz * dir, vx: 0, vz: 0 }); }
-  const cols = []; for (let t = 0; t < 2; t++) for (let i = 0; i < 11; i++) cols.push(new THREE.Color(i === 0 ? (t ? awayGk : homeGk) : (t ? awayKit : homeKit)));
-  cols.forEach((c, i) => S.players.setColorAt(i, c)); S.players.instanceColor.needsUpdate = true;
-  S.sim = { P, ball: { x: 0, z: 0, y: .45, tx: 0, tz: 0, owner: 10, speed: 18 }, goal: null, celebrate: 0 };
-  S.players.visible = S.heads.visible = S.ball.visible = true;
+  for (let t = 0; t < 2; t++) for (let i = 0; i < 11; i++) { const [fx, fz] = FORM[i]; const dir = t ? -1 : 1; P.push({ team: t, i, fx: fx, fz: fz * dir, x: fx, z: fz * dir, vx: 0, vz: 0, face: t ? Math.PI : 0 }); }
+  dressPlayers(home || {}, away || {});
+  S.sim = { P, ball: { x: 0, z: 0, y: .3, tx: 0, tz: 0, owner: 10, speed: 18 }, goal: null, celebrate: 0 };
+  S.players.visible = S.ball.visible = true;
 }
 function stepSim(dt) {
   const sim = S.sim; if (!sim) return;
   const b = sim.ball;
   const dx = b.tx - b.x, dz = b.tz - b.z, d = Math.hypot(dx, dz);
-  if (d > .4) { const s = Math.min(d, b.speed * dt); b.x += dx / d * s; b.z += dz / d * s; b.y = .45 + Math.sin(Math.min(1, s / Math.max(.01, d)) * Math.PI) * 0; }
+  if (sim.walk) { /* the ball waits on the centre spot */ }
+  else if (d > .4) { const s = Math.min(d, b.speed * dt); b.x += dx / d * s; b.z += dz / d * s; b.y = .45 + Math.sin(Math.min(1, s / Math.max(.01, d)) * Math.PI) * 0; }
   else if (!sim.goal) {
     // pass to a team-mate, mostly forwards
     const owner = sim.P[b.owner], team = owner.team, dir = team ? -1 : 1;
@@ -386,6 +514,11 @@ function stepSim(dt) {
   }
   sim.P.forEach((p, idx) => {
     let tx, tz;
+    if (sim.walk) {
+      const ddx = p.lx - p.x, ddz = p.lz - p.z, dd = Math.hypot(ddx, ddz), sp = Math.min(dd, 3.9 * dt);
+      if (dd > .08) { p.x += ddx / dd * sp; p.z += ddz / dd * sp; p.face = Math.atan2(ddx, ddz); } else p.face = -Math.PI / 2;
+      return;
+    }
     if (sim.celebrate > 0 && p.team === sim.celebrateTeam) { tx = sim.cx + (p.i % 4) * 1.6; tz = sim.cz + Math.floor(p.i / 4) * 1.6; }
     else if (p.i === 0) { tx = clampV(b.x * .25, -6, 6); tz = p.fz; }
     else { tx = p.fx * .85 + b.x * .2; tz = p.fz + b.z * .55; if (idx === b.owner || Math.hypot(p.x - b.x, p.z - b.z) < 7) { tx = b.x; tz = b.z; } }
@@ -394,10 +527,8 @@ function stepSim(dt) {
     p.x = clampV(p.x, -PW / 2 - 2, PW / 2 + 2); p.z = clampV(p.z, -PL / 2 - 2, PL / 2 + 2);
   });
   if (sim.celebrate > 0) sim.celebrate -= dt;
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1.5, 1.5, 1.5), v = new THREE.Vector3();
-  sim.P.forEach((p, i) => { const bob = Math.abs(Math.sin(performance.now() / 120 + i)) * .15; q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.face || 0); v.set(p.x, bob, p.z); m.compose(v, q, s); S.players.setMatrixAt(i, m); v.set(p.x, 2.95 + bob, p.z); m.compose(v, q, s); S.heads.setMatrixAt(i, m); });
-  S.players.instanceMatrix.needsUpdate = S.heads.instanceMatrix.needsUpdate = true;
-  S.ball.position.set(b.x, b.y * 1.5, b.z);
+  posePlayers(dt, performance.now() / 1000);
+  S.ball.position.set(b.x, .3, b.z); S.ball.rotation.x += dt * Math.min(20, b.speed) * (d > .4 ? 1 : 0);
 }
 const clampV = (v, a, b) => Math.max(a, Math.min(b, v));
 function scoreGoal(team) {
@@ -408,7 +539,7 @@ function scoreGoal(team) {
   setTimeout(() => { if (S.sim === sim) { sim.celebrate = 3; } }, 500);
   setTimeout(() => { if (S.sim === sim) { sim.goal = false; sim.ball.x = sim.ball.tx = 0; sim.ball.z = sim.ball.tz = 0; sim.ball.owner = team ? 10 : 21; } }, 3200);
 }
-function stopSim() { S.sim = null; if (S.players) S.players.visible = S.heads.visible = S.ball.visible = false; }
+function stopSim() { S.sim = null; if (S.players) S.players.visible = S.ball.visible = false; }
 
 /* ---------- effects: fireworks, confetti, rain, smoke ---------- */
 function firework(x, y, z, colours) {
@@ -661,14 +792,14 @@ async function playWalkout(o) {
   S.opp = o.away.isUser ? o.home : o.away; recolourCrowd();
   enterCine('walkout'); eveningLight(); setCrowd(.92); S.flood = 0; S.floodTarget = 1;
   setScreen([o.home.code + ' v ' + o.away.code, (o.label || 'MATCHDAY').toUpperCase()]);
-  startSim(o.home.c1, o.away.c1, '#2BB673', '#E8D44D');
-  S.sim.P.forEach((p, i) => { p.x = -PW / 2 - 4 + (p.team ? 1.6 : -1.6); p.z = -4 + (p.i - 5) * 1.4; });
-  S.sim.ball.x = S.sim.ball.tx = 0; S.sim.ball.z = S.sim.ball.tz = 0; S.sim.hold = true;
-  const holdStep = S.sim; holdStep.walk = true;
+  startSim(o.home, o.away);
+  // two files come out of the tunnel and fan into one line along the halfway line, facing the main stand
+  S.sim.walk = true; S.ball.visible = false;
+  S.sim.P.forEach(p => { p.x = -26.5 - p.i * .78; p.z = p.team ? 1.1 : -1.1; p.lx = -15; p.lz = (p.team ? 1 : -1) * (1.5 + p.i * 1.38); p.face = Math.PI / 2; });
   sound('crowd', { dur: 6 });
   hud(bug(o.home, o.away, 0, 0, 'KO'));
   title('<small>' + (o.label || 'Matchday') + '</small>' + o.home.short + ' <em>v</em> ' + o.away.short);
-  const f = fly([new THREE.Vector3(-170, 70, -40), new THREE.Vector3(-110, 46, 10), new THREE.Vector3(-60, 22, 30), new THREE.Vector3(-34, 9, 18)], [new THREE.Vector3(-20, 2, 0), new THREE.Vector3(0, 2, 0)], 5200);
+  const f = fly([new THREE.Vector3(-170, 70, -40), new THREE.Vector3(-100, 50, 12), new THREE.Vector3(-50, 30, 16), new THREE.Vector3(-31, 4.2, 8.5)], [new THREE.Vector3(-22, 2, 0), new THREE.Vector3(-15, 2.5, -2)], 5600);
   await sleep(1200); flares(o.home.c1); flares(o.home.c2 === '#000000' ? '#dddddd' : o.home.c2, 8); S.cheer = .8;
   await f; await sleep(1200); clearTitle();
   await exitCine();
@@ -677,7 +808,7 @@ async function playMatch(o) {
   // o: {home, away, events:[{min, side:'home'|'away', label, why}], hs, as, outcome:'W'|'D'|'L', userHome, label}
   S.opp = o.userHome ? o.away : o.home; recolourCrowd();
   enterCine('match'); eveningLight(); setCrowd(.92); S.flood = 1; S.floodTarget = 1;
-  startSim(o.home.c1, o.away.c1, '#2BB673', '#E8D44D');
+  startSim(o.home, o.away);
   let hs = 0, as = 0, min = 0;
   hud(bug(o.home, o.away, 0, 0, "0'")); setScreen([o.home.code + ' 0 – 0 ' + o.away.code, "KICK-OFF"]);
   title('<small>' + (o.label || 'Kick-off') + '</small>Kick-off', 'mid'); sound('whistle'); sound('crowd', { dur: 14 });

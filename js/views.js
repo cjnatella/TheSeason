@@ -22,6 +22,7 @@ const derbyTag = (s, m) => isDerby(s, m) ? ' <span class="tag derby">Derby</span
 /* ---------- header and status ---------- */
 function status(){
   const el = $('#status'); el.classList.remove('warn');
+  if (state.demo) { el.textContent = 'Demo mode. Nothing is saved to your sheet or calendar.'; return; }
   if (!state.cfg.url) { el.textContent = started() ? 'Not connected to your sheet. Your club is saved on this phone.' : ''; return; }
   if (state.syncing) { el.textContent = 'Syncing with your sheet'; return; }
   const q = state.queue.length;
@@ -307,5 +308,7 @@ function renderSettings(){
     '<label for="s-token">Token</label><input id="s-token" name="token" value="'+esc(c.token)+'" autocapitalize="off" spellcheck="false">' +
     '<p>Both stay on this phone. '+esc(bmsg)+'</p>' + (q ? '<p>'+plural(q, 'change')+' waiting to sync.</p>' : '') +
     '<div class="row-btns"><button class="btn" type="submit">Save and sync</button><button class="btn ghost" type="button" data-view="'+(started() ? 'club' : 'home')+'">Back</button></div></form>' +
-    (started() ? '<h2>Start again</h2><p class="muted small">Clears your club, seasons and board minutes. Your daily log in the sheet is not touched.</p><button class="btn ghost danger" data-reset="'+(state.resetArm ? 'go' : 'arm')+'">'+(state.resetArm ? 'Tap again to clear everything' : 'Start a new career')+'</button>' : '');
+    (state.demo ? '<h2>Demo mode</h2><p class="muted small">A fresh club for showing someone the app. Nothing in it is saved to your sheet or calendar. Ending the demo brings your own club back exactly as it was.</p><button class="btn" type="button" data-demo="end">End the demo</button>'
+      : '<h2>Demo</h2><p class="muted small">Start a fresh club to show someone how it works, with today as the first matchday. Nothing is saved to your sheet or calendar, and your own club comes back when you end it.</p><button class="btn ghost" type="button" data-demo="start">Start a demo</button>') +
+    (started() && !state.demo ? '<h2>Start again</h2><p class="muted small">Clears your club, seasons and board minutes. Your daily log in the sheet is not touched.</p><button class="btn ghost danger" data-reset="'+(state.resetArm ? 'go' : 'arm')+'">'+(state.resetArm ? 'Tap again to clear everything' : 'Start a new career')+'</button>' : '');
 }

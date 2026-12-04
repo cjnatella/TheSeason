@@ -18,7 +18,7 @@ function toggleDay(list, d, max){ const i = list.indexOf(d); if (i >= 0) list.sp
 
 /* ---------- onboarding ---------- */
 function startOnboarding(){
-  state.ob = {step: 0, name: (state.cfg.name || '').trim(), club: '', rival: '', height: '', weight: '', waist: '', chest: '', biceps: '', quads: '', goal: '', days: []};
+  state.ob = {step: 0, name: (state.cfg.name || '').trim(), club: '', rival: '', height: '', weight: '', waist: '', chest: '', biceps: '', quads: '', goal: '', days: state.demo ? [todayISO()] : []};
   renderOnboarding();
 }
 function clubSelect(id, val, exclude){
@@ -55,7 +55,8 @@ function renderOnboarding(){
     body = '<p class="kicker">The contract</p><div class="contract" id="contract">'+badge(c.id, 72)+'<h1>'+esc(c.name)+'</h1><p>Manager: <b>'+esc(o.name)+'</b></p><p>Division: League Two, 38 matches</p><p>Objective: promotion. Top three, or win the play-offs.</p><p>Rival: '+esc(club(o.rival).short)+'</p><p>Season focus: form and consistency, losing fat while keeping muscle</p><p>'+(o.days.length ? 'First match: ' + fmtDay(o.days[0]) : 'First matchdays booked at Sunday\'s board meeting')+'</p>' +
       '<div class="sigline"><span class="sig" id="sig">'+esc(o.name)+'</span><svg class="pen" viewBox="0 0 40 40" aria-hidden="true"><path d="M6 34l4-12L28 4l8 8-18 18z" fill="#1B2530"/><path d="M6 34l4-12 8 8z" fill="#C9A44C"/></svg></div><p class="small" style="margin-top:4px">Signed, manager</p></div>' +
       '<button class="btn wide" data-ob="sign">Sign the contract</button>'; }
-  el.innerHTML = '<div class="obwrap">' + dotsRow + body + '<p style="margin-top:14px">'+back+'</p></div>';
+  const demoNote = state.demo ? '<p class="small muted" style="margin-top:18px">Demo mode: nothing is saved to your sheet or calendar. <button type="button" class="link small" data-demo="end">End the demo</button></p>' : '';
+  el.innerHTML = '<div class="obwrap">' + dotsRow + body + '<p style="margin-top:14px">'+back+'</p>' + demoNote + '</div>';
 }
 function obCollect(){
   const o = state.ob, v = id => { const x = document.getElementById(id); return x ? x.value.trim().replace(',', '.') : ''; };
@@ -307,7 +308,7 @@ function revealDone(){
   const skip = $('#rv-skip'); if (skip) skip.remove();
   const after = E.table(s).find(x => x.i === 0).pos, moved = state.rv.before - after;
   const league = typeof m.k === 'number';
-  const where = !league ? (r.won ? (m.k === 'F' ? 'Promoted through the play-offs.' : 'Through to the final at Wembley.') : 'Out of the play-offs.') : s.status === 'playoffs' ? 'The league is done: you finished ' + ord(s.final.pos) + ' and go into the play-offs.' : s.status === 'ended' ? 'That was the final day of the season.' : 'You are now '+ord(after)+(moved > 0 ? ', up '+plural(moved, 'place') : moved < 0 ? ', down '+plural(-moved, 'place') : '')+'.';
+  const where = !league ? (r.won ? (m.k === 'F' ? 'Promoted through the play-offs.' : 'Through to the final at Wembley.') : 'Out of the play-offs.') : s.status === 'playoffs' ? 'The league is done: you finished ' + ord(s.final.pos) + ' and go into the play-offs.' : s.status === 'ended' ? 'That was the final day of the season.' : 'You are now '+ord(after)+(league && m.k === 0 ? '' : moved > 0 ? ', up '+plural(moved, 'place') : moved < 0 ? ', down '+plural(-moved, 'place') : '')+'.';
   $('#rv-after').innerHTML = '<p class="verdict '+(r.pens ? (r.won ? 'W' : 'L') : r.outcome)+'">'+(r.pens ? (r.won ? 'Through on penalties, ' : 'Out on penalties, ') + r.pens : ({W: 'Win', D: 'Draw', L: 'Defeat'})[r.outcome])+'. '+esc(summaryLine(r))+'</p>' +
     '<p class="muted">'+esc(where)+'</p>' + pressHtml(m) +
     breakdownHtml(r) + (league ? '<h2>Elsewhere in '+esc(divName(s))+'</h2>' + roundHtml(s, m.k) : '') +
