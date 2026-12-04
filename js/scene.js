@@ -81,6 +81,11 @@ function makeSky() {
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: 'uniform vec3 top; uniform vec3 mid; uniform vec3 bot; varying vec3 vP; void main(){ float h = vP.y; vec3 c = h > 0.0 ? mix(mid, top, smoothstep(0.0, 0.55, h)) : bot; c = mix(bot, c, smoothstep(-0.02, 0.08, h)); gl_FragColor = vec4(c, 1.0); }' });
   S.sky = new THREE.Mesh(geo, m); S.scene.add(S.sky);
+  const pts = [];
+  for (let i = 0; i < 700; i++) { const y = .12 + Math.random() * .88, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - y * y); pts.push(Math.cos(a) * r * 1300, y * 1300, Math.sin(a) * r * 1300); }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  S.stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: '#DCE6FF', size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+  S.scene.add(S.stars);
 }
 function sunState(d) {
   const start = new Date(d.getFullYear(), 0, 0), day = Math.floor((d - start) / 864e5);
@@ -98,18 +103,20 @@ function applyLight(elev, forceNight) {
   const e = forceNight != null ? forceNight : elev;
   const night = clamp01((4 - e) / 10), dusk = clamp01(1 - Math.abs(e - 2) / 10);
   S.night = night;
-  const top = new THREE.Color('#4E86C6').lerp(new THREE.Color('#2A3F6B'), dusk * .6).lerp(new THREE.Color('#050B18'), night);
-  const mid = new THREE.Color('#A6C6E6').lerp(new THREE.Color('#F2A46A'), dusk * .85).lerp(new THREE.Color('#0D1A33'), night);
-  const bot = new THREE.Color('#D9E4EC').lerp(new THREE.Color('#F7C08A'), dusk * .7).lerp(new THREE.Color('#0A1324'), night);
+  const top = new THREE.Color('#4E86C6').lerp(new THREE.Color('#2A3F6B'), dusk * .6).lerp(new THREE.Color('#0F2147'), night);
+  const mid = new THREE.Color('#A6C6E6').lerp(new THREE.Color('#F2A46A'), dusk * .85).lerp(new THREE.Color('#1F3A6B'), night);
+  const bot = new THREE.Color('#D9E4EC').lerp(new THREE.Color('#F7C08A'), dusk * .7).lerp(new THREE.Color('#2E4B7C'), night);
   S.sky.material.uniforms.top.value.copy(top); S.sky.material.uniforms.mid.value.copy(mid); S.sky.material.uniforms.bot.value.copy(bot);
   S.scene.fog.color.copy(bot);
   const az = THREE.MathUtils.degToRad(210), el = THREE.MathUtils.degToRad(Math.max(6, e + 8));
   S.sun.position.set(Math.cos(el) * Math.cos(az) * 300, Math.sin(el) * 300, Math.cos(el) * Math.sin(az) * -300);
-  S.sun.color.set('#FFF3DF').lerp(new THREE.Color('#FFB070'), dusk).lerp(new THREE.Color('#8FA8D8'), night);
-  S.sun.intensity = lerp(2.6, .45, night);
-  S.hemi.intensity = lerp(1.15, .6, night);
-  S.hemi.color.set('#DDEBFF').lerp(new THREE.Color('#41558A'), night);
-  S.hemi.groundColor.set('#4A5A3A').lerp(new THREE.Color('#0B1320'), night);
+  S.sun.color.set('#FFF3DF').lerp(new THREE.Color('#FFB070'), dusk).lerp(new THREE.Color('#B4C6EE'), night);
+  S.sun.intensity = lerp(2.6, 1.35, night);
+  S.hemi.intensity = lerp(1.15, 1.7, night);
+  S.hemi.color.set('#DDEBFF').lerp(new THREE.Color('#8197CF'), night);
+  S.hemi.groundColor.set('#4A5A3A').lerp(new THREE.Color('#33405E'), night);
+  S.renderer.toneMappingExposure = lerp(1, 1.3, night);
+  if (S.stars) S.stars.material.opacity = night * .9;
   S.windowMats.forEach(m => { m.emissiveIntensity = lerp(.15, 1.6, night); });
   S.lampMats.forEach(m => { m.emissiveIntensity = night > .4 ? 3 : 0; });
   if (S.bloom) S.bloom.threshold = lerp(.92, .55, night);
@@ -290,10 +297,8 @@ function buildCampus() {
     crowns.setColorAt(ti, new THREE.Color(greens[ti % 4])); ti++;
   }
   trunks.count = crowns.count = ti; trunks.castShadow = crowns.castShadow = true; S.scene.add(trunks, crowns);
-  // distant hills and clouds
+  // distant hills
   for (let i = 0; i < 9; i++) { const h = new THREE.Mesh(new THREE.SphereGeometry(rand(140, 240), 12, 6), mat('hill', '#55794A', { flatShading: true })); h.scale.y = .22; const a = i / 9 * Math.PI * 2; h.position.set(Math.cos(a) * 820, -10, Math.sin(a) * 820); S.scene.add(h); }
-  const cloudM = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true, transparent: true, opacity: .9 });
-  for (let i = 0; i < 9; i++) { const c = new THREE.Group(); for (let j = 0; j < 4; j++) { const p = new THREE.Mesh(new THREE.IcosahedronGeometry(rand(10, 18), 0), cloudM); p.position.set(j * 14 - 20, rand(-3, 3), rand(-6, 6)); c.add(p); } c.scale.y = .5; c.position.set(rand(-500, 500), rand(150, 210), rand(-600, 100)); S.scene.add(c); S.clouds.push(c); }
 }
 
 /* ---------- crowd, players and the ball ---------- */
@@ -538,7 +543,6 @@ function loop(now) {
   S.floodLights.forEach(l => { l.intensity = S.flood * 110; });
     // idle motion
   S.flags.forEach(f => { const a = f.mesh.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const x = f.base[i * 3]; a.array[i * 3 + 2] = Math.sin(x * 1.3 + t * 3 + f.i) * (x + 2.25) * .12; } a.needsUpdate = true; f.mesh.geometry.computeVertexNormals(); });
-  S.clouds.forEach((c, i) => { c.position.x += dt * (2 + i * .3); if (c.position.x > 600) c.position.x = -600; });
   if (!S.cine && !S.director) { S.orbit.az += S.orbit.vaz; S.orbit.vaz *= .92; homeCam(); }
   if (S.director) S.director(now);
   if (S.cine && S.cine.track) S.cine.track(dt, t);
@@ -621,7 +625,7 @@ async function exitCine() {
   c.ov.remove(); S.cine = null; S.director = null; S.skip = false;
   stopSim(); rain(false); S.cheer = 0;
   S.fx.forEach(f => S.scene.remove(f.obj)); S.fx = [];
-  restoreLighting(); setCrowd(S.idleMatchday ? .7 : 0); S.floodTarget = S.idleMatchday && S.night > .3 ? 1 : 0;
+  restoreLighting(); setCrowd(S.idleMatchday ? .7 : 0); S.floodTarget = homeFloods();
   resize(); homeCam();
 }
 function title(html, cls) { const el = S.cine && S.cine.ov.querySelector('.cine-title'); if (!el) return; el.className = 'cine-title ' + (cls || ''); el.innerHTML = html; void el.offsetWidth; el.classList.add('show'); }
@@ -629,7 +633,8 @@ function clearTitle() { const el = S.cine && S.cine.ov.querySelector('.cine-titl
 function lower(html) { const el = S.cine && S.cine.ov.querySelector('.cine-lower'); if (!el) return; el.innerHTML = html; el.classList.remove('show'); void el.offsetWidth; if (html) el.classList.add('show'); }
 function hud(html) { const el = S.cine && S.cine.ov.querySelector('.cine-hud'); if (el) el.innerHTML = html; }
 function eveningLight() { S.savedLight = true; applyLight(-12); }
-function restoreLighting() { const s = sunState(new Date()); applyLight(s.elev); S.useBloom = S.night > .3; }
+function homeFloods() { return S.night > .3 ? (S.idleMatchday ? 1 : .4) : 0; }
+function restoreLighting() { const s = sunState(new Date()); applyLight(s.elev); S.useBloom = S.night > .3; if (!S.cine) S.floodTarget = homeFloods(); }
 const swatch = c => '<i style="background:' + c.c1 + ';box-shadow:inset 0 -4px 0 ' + c.c2 + '"></i>';
 function bug(home, away, hs, as, clock) {
   return '<div class="bug">' + swatch(home) + '<b>' + home.code + '</b><span class="bs">' + hs + '<em>–</em>' + as + '</span><b>' + away.code + '</b>' + swatch(away) + '<span class="clk">' + clock + '</span></div>';
@@ -786,7 +791,7 @@ function setClub(c) {
 }
 function setMatchday(on, screenLines) {
   S.idleMatchday = !!on;
-  if (!S.cine) { setCrowd(on ? .7 : 0); S.floodTarget = on && S.night > .3 ? 1 : 0; }
+  if (!S.cine) { setCrowd(on ? .7 : 0); S.floodTarget = homeFloods(); }
   if (screenLines) setScreen(screenLines);
 }
 let queue = Promise.resolve();
