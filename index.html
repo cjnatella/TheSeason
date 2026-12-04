@@ -469,6 +469,49 @@ body.on-home:not(.flat):not(.onboarding) .campus{display:block}
 @media (max-width:370px){.cine-title{font-size:42px}.cine-title.big{font-size:48px}}
 @media (max-width:370px){.num{font-size:66px;min-width:36px}.vs-side b{font-size:20px}.stats.four .stat .v{font-size:22px}}
 @media (prefers-reduced-motion:reduce){.sheet,.toast{transition:none}.num.pop,.events li.fresh{animation:none}}
+
+/* exercise choice and the gym coach */
+.kitrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:12px 0 4px}
+.kitrow span{color:var(--fog);font-size:14px;margin-right:4px}
+.kitrow button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line-2);background:none;font-weight:700;font-size:14px}
+.kitrow button[aria-pressed=true]{background:var(--flood);color:#081521;border-color:var(--flood)}
+.ex-link{background:none;border:0;padding:0;color:var(--chalk);text-align:left;display:inline-flex;align-items:center;gap:7px}
+.ex-link .play{color:var(--flood);flex:none}
+.ex-eq{font-size:13px;color:var(--fog);margin-top:2px}
+.ex-acts{display:flex;gap:18px;flex-wrap:wrap;margin-top:8px}
+.swaps{margin-top:10px;border:1px solid var(--line-2);border-radius:12px;overflow:hidden}
+.swaps .alt{display:flex;align-items:stretch;border-top:1px solid var(--line)}
+.swaps .alt:first-child{border-top:0}
+.alt-pick{flex:1;background:none;border:0;padding:10px 12px;text-align:left;display:flex;flex-direction:column;gap:2px}
+.alt-pick b{font-weight:700} .alt-pick span{font-size:13px;color:var(--fog)}
+.alt.on{background:var(--flood-dim)} .alt.on .alt-pick b{color:var(--flood)}
+.alt.off .alt-pick{opacity:.55}
+.alt-watch{width:52px;background:none;border:0;border-left:1px solid var(--line);color:var(--flood);display:grid;place-items:center}
+.swaps > .link,.swaps > p{display:block;margin:0;padding:10px 12px;border-top:1px solid var(--line)}
+.swaps.lib{margin-bottom:6px}
+.coach{position:fixed;inset:0;z-index:30;background:var(--night);overflow:auto;transform:translateY(100%);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.coach.open{transform:none}
+.coach-top{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:linear-gradient(180deg,var(--night) 70%,rgba(14,34,51,0))}
+.coach-top b{display:block;font:800 26px/1 var(--display)} .coach-top span{font-size:13px;color:var(--fog)}
+.coach-x{width:44px;height:44px;border-radius:12px;border:1px solid var(--line-2);background:none;color:var(--chalk);display:grid;place-items:center;flex:none}
+.coach-stage{position:relative;height:min(52vh,460px);margin:0 auto;max-width:720px;background:#15181C;overflow:hidden}
+.coach-stage canvas{display:block;width:100%;height:100%}
+.coach-stage.flat::after{content:"The 3D coach needs WebGL, which this browser has switched off.";position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--fog)}
+.coach-cap{position:absolute;left:12px;bottom:12px;padding:6px 12px;border-radius:999px;background:rgba(8,21,33,.78);font:800 18px/1 var(--display);letter-spacing:.02em;pointer-events:none}
+.coach-cap span{font:400 13px/1 var(--body);color:var(--fog);margin-left:6px}
+.coach-hint{position:absolute;right:12px;bottom:14px;font-size:12px;color:rgba(238,240,234,.55);pointer-events:none}
+.coach-body{max-width:560px;margin:0 auto;padding:14px 20px calc(30px + env(safe-area-inset-bottom))}
+.coach-body h4{font:800 20px/1.1 var(--display);margin:18px 0 6px;letter-spacing:.01em}
+.coach-body p{margin:6px 0}
+.coach-eq{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.coach-eq span{padding:5px 10px;border-radius:999px;background:var(--panel-2);font-size:13px;font-weight:700}
+.coach-rx{padding:10px 12px;border-radius:12px;background:var(--flood-dim)} .coach-rx b{color:var(--flood)}
+.coach-how{padding-left:22px;margin:6px 0} .coach-how li{margin:6px 0}
+.coach-cues,.coach-avoid{list-style:none;padding:0;margin:6px 0}
+.coach-cues li,.coach-avoid li{position:relative;padding-left:22px;margin:7px 0}
+.coach-cues li::before{content:"";position:absolute;left:2px;top:7px;width:10px;height:6px;border-left:2px solid var(--turf);border-bottom:2px solid var(--turf);transform:rotate(-45deg)}
+.coach-avoid li::before{content:"";position:absolute;left:4px;top:10px;width:10px;height:2px;background:var(--brick)}
+.coach-body .btn.wide{margin:8px 0}
 </style>
 </head>
 <body>
@@ -506,11 +549,14 @@ body.on-home:not(.flat):not(.onboarding) .campus{display:block}
 
 <script src="js/clubs.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/exercises.js"></script>
 <script src="js/core.js"></script>
 <script src="js/views.js"></script>
 <script src="js/flows.js"></script>
 <script src="js/extras.js"></script>
+<script src="js/workout.js"></script>
 <script src="js/main.js"></script>
 <script type="module" src="js/scene.js"></script>
+<script type="module" src="js/coach.js"></script>
 </body>
 </html>

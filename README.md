@@ -13,3 +13,7 @@ A home-screen web app that runs a fitness and health programme as a football car
 - `apps-script/Code.gs`: the script that lives in the sheet. Version 2 adds the game save (Club tab) and readable Results, Boardroom and League Table tabs. The token here is a placeholder; the real one is only in the deployed script and on the phone.
 
 The club, seasons and board minutes are saved on the phone and backed up to the sheet's Club tab, so a new phone restores them on first sync.
+
+## Workouts
+
+Every exercise in Workouts A and B sits in a slot (squat, chest press, row and so on) with four to six alternatives across machines, cables, free weights and bodyweight, in `js/exercises.js`. In the team talk, "Kit free" picks the best option for a full gym, dumbbells only or no kit; Swap changes one exercise for today, and "Make it my usual" keeps it. Tapping an exercise opens the gym coach (`js/coach.js`): a footballer in your club's kit demonstrates it in the training-ground gym, with set-up, steps, form cues and mistakes to avoid. The Club tab has the full exercise library.

@@ -1,6 +1,6 @@
-const CACHE = 'season-v9';
+const CACHE = 'season-v10';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'apple-touch-icon.png',
-  'js/clubs.js', 'js/engine.js', 'js/core.js', 'js/views.js', 'js/flows.js', 'js/extras.js', 'js/main.js', 'js/scene.js',
+  'js/clubs.js', 'js/engine.js', 'js/exercises.js', 'js/workout.js', 'js/coach.js', 'js/core.js', 'js/views.js', 'js/flows.js', 'js/extras.js', 'js/main.js', 'js/scene.js',
   'vendor/three.module.min.js', 'vendor/jsm/postprocessing/EffectComposer.js', 'vendor/jsm/postprocessing/RenderPass.js', 'vendor/jsm/postprocessing/UnrealBloomPass.js', 'vendor/jsm/postprocessing/OutputPass.js', 'vendor/jsm/postprocessing/ShaderPass.js', 'vendor/jsm/postprocessing/Pass.js', 'vendor/jsm/postprocessing/MaskPass.js', 'vendor/jsm/shaders/CopyShader.js', 'vendor/jsm/shaders/LuminosityHighPassShader.js', 'vendor/jsm/shaders/OutputShader.js',
   'fonts/big-shoulders-display-latin-700-normal.woff2', 'fonts/big-shoulders-display-latin-800-normal.woff2',
   'fonts/atkinson-hyperlegible-latin-400-normal.woff2', 'fonts/atkinson-hyperlegible-latin-700-normal.woff2'];

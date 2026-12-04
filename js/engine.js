@@ -42,17 +42,17 @@
   };
   const LIFTS = {
     A: [
-      { n: 'Goblet squat', main: true, step: '2 kg' }, { n: 'Machine chest press', main: true, step: 'one plate' },
-      { n: 'Lat pulldown', main: true, step: 'one plate' }, { n: 'Dumbbell Romanian deadlift', step: '2 kg' },
-      { n: "Farmer's carry", carry: true }, { n: 'Plank', hold: true }
+      { n: 'Goblet squat', main: true, step: '2 kg', slot: 'squat' }, { n: 'Machine chest press', main: true, step: 'one plate', slot: 'pushH' },
+      { n: 'Lat pulldown', main: true, step: 'one plate', slot: 'pullV' }, { n: 'Dumbbell Romanian deadlift', step: '2 kg', slot: 'hinge' },
+      { n: "Farmer's carry", carry: true, slot: 'carry' }, { n: 'Plank', hold: true, slot: 'coreA' }
     ],
     B: [
-      { n: 'Leg press', main: true, step: '10 kg' }, { n: 'Seated cable row', main: true, step: 'one plate' },
-      { n: 'Dumbbell shoulder press', main: true, step: '1–2 kg' }, { n: 'Hip thrust machine', step: 'one plate' },
-      { n: 'Back extension', bw: true }, { n: 'Dead bug', core: true }
+      { n: 'Leg press', main: true, step: '10 kg', slot: 'legs' }, { n: 'Seated cable row', main: true, step: 'one plate', slot: 'pullH' },
+      { n: 'Dumbbell shoulder press', main: true, step: '1–2 kg', slot: 'pushV' }, { n: 'Hip thrust machine', step: 'one plate', slot: 'glutes' },
+      { n: 'Back extension', bw: true, slot: 'backext' }, { n: 'Dead bug', core: true, slot: 'coreB' }
     ]
   };
-  const MUSCLE_EXTRA = { A: [{ n: 'Dumbbell biceps curl', step: '1–2 kg' }], B: [{ n: 'Cable triceps pushdown', step: 'one plate' }, { n: 'Dumbbell lateral raise', step: '1 kg' }] };
+  const MUSCLE_EXTRA = { A: [{ n: 'Dumbbell biceps curl', step: '1–2 kg', slot: 'biceps' }], B: [{ n: 'Cable triceps pushdown', step: 'one plate', slot: 'triceps' }, { n: 'Dumbbell lateral raise', step: '1 kg', slot: 'lateral' }] };
   // sets × reps by focus and phase, for main lifts and accessories, plus reps in reserve
   const RX = {
     composition: { opening: ['3 × 10–12', '2 × 12', 3], autumn: ['3 × 8–12', '2 × 10–12', 2], break: ['2 × 10', '2 × 10', 4], spring: ['3 × 8–10', '3 × 10', 2], runin: ['3 × 6–8', '3 × 8–10', 1] },
@@ -77,7 +77,7 @@
       if (l.hold) { r = '2 × 20–45 s'; progress = 'Add 5 seconds a session, up to 45.'; }
       if (l.core) { r = '2 × 8 each side'; progress = 'Slow it down before adding reps.'; }
       if (l.bw) { r = '2 × 10–15'; progress = 'Hold a plate once 15 feels easy.'; }
-      return { name: l.n, step: l.step || '', rx: r, progress, sets: Number((/^(\d+)/.exec(r) || [0, 2])[1]), main: !!l.main, timed: !!(l.carry || l.hold || l.core) };
+      return { name: l.n, slot: l.slot, step: l.step || '', rx: r, progress, sets: Number((/^(\d+)/.exec(r) || [0, 2])[1]), main: !!l.main, timed: !!(l.carry || l.hold || l.core) };
     });
     let out = ex;
     if (size === 'Standard') out = ex.slice(0, 4).map(e => Object.assign({}, e, { rx: e.rx.replace(/^(\d+)/, m => String(Math.max(2, Number(m) - 1))), sets: Math.max(2, e.sets - 1) }));
@@ -87,7 +87,7 @@
     const big = Math.max(1, rx[2] - 1);
     if (diff >= 0.8 && ph.key !== 'break') note = 'Big game. On your first exercise, try to beat last time by one rep or a little weight. Leave ' + big + ' rep' + (big === 1 ? '' : 's') + ' in reserve on the rest.';
     else if (diff <= 0.2) note = 'Easier fixture. Keep it clean and controlled; leave ' + Math.max(3, rx[2]) + ' reps in the tank.';
-    return { phase: ph, rir: rx[2], exercises: out, finisher: fin, note, floorAlt: '10 minutes of brisk incline walking also counts as a floor session.' };
+    return { phase: ph, rir: rx[2], rxMain: rx[0], rxAcc: rx[1], carrySets: rx[2] >= 3 ? 2 : 3, exercises: out, finisher: fin, note, floorAlt: '10 minutes of brisk incline walking also counts as a floor session.' };
   }
 
   /* ---------- building a season ---------- */

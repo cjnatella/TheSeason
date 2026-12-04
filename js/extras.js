@@ -44,6 +44,12 @@ function lastSets(exercise, before){
 function guideFor(e, iso){
   const last = lastSets(e.name, iso);
   const form = progressMode() === 'form';
+  if (e.bw && (!last || !last.sets.some(r => num(r.weight)))) {
+    if (!last) return {text: 'First time: clean reps up to the top of the range, and log them. Stop a set when the form slips.', weight: ''};
+    const m0 = /(\d+)\s*×\s*(\d+)(?:–(\d+))?/.exec(e.rx), top0 = m0 ? Number(m0[3] || m0[2]) : 12;
+    const all = last.sets.every(r => num(r.reps) >= top0);
+    return {text: 'Last time ' + last.sets.map(r => r.reps).join(', ') + '. ' + (all ? 'Guide: slow the lowering to three seconds, or add a little weight.' : 'Guide: aim for ' + top0 + 's with clean form.'), weight: ''};
+  }
   if (!last) return {text: 'First time: choose a weight you can move for the top of the range with clean form, and log it.', weight: ''};
   const m = /(\d+)\s*×\s*(\d+)(?:–(\d+))?/.exec(e.rx), top = m ? Number(m[3] || m[2]) : 12;
   const w = num(last.sets[0].weight), allTop = last.sets.every(r => num(r.reps) >= top);

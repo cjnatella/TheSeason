@@ -112,7 +112,7 @@ const sizeFor = e => e >= 4 ? 'Full' : e >= 2 ? 'Standard' : 'Floor';
 function openSession(iso){
   const m = matchOn(iso); if (!m) return;
   const prev = G().sessions[iso] || {};
-  state.sess = {iso, k: m.k, energy: prev.energy || null, size: prev.size || null, sets: JSON.parse(JSON.stringify(prev.sets || {})), step: prev.energy ? 'plan' : 'energy'};
+  state.sess = {iso, k: m.k, energy: prev.energy || null, size: prev.size || null, sets: JSON.parse(JSON.stringify(prev.sets || {})), swaps: Object.assign({}, prev.swaps || {}), kit: prev.kit || 'gym', swapOpen: null, step: prev.energy ? 'plan' : 'energy'};
   openSheet('session', fmtDay(iso) + ', ' + matchName(m).toLowerCase());
   renderSession();
 }
@@ -124,13 +124,9 @@ function renderSession(){
     return;
   }
   const p = E.programme(s.focus, m.k, m.workout, S_.size, m.diff);
-  S_.planned = p.exercises.filter(e => !e.timed).length;
-  const rows = p.exercises.map(e => {
-    const open = S_.sets[e.name], gd = e.timed ? null : guideFor(e, S_.iso);
-    return '<div class="ex"><div class="ex-top"><span class="ex-name">'+esc(e.name)+'</span><span class="ex-rx">'+esc(e.rx)+'</span></div><div class="ex-prog">'+esc(e.progress)+'</div>' + (gd ? '<div class="guide">'+esc(gd.text)+'</div>' : '') +
-      (e.timed ? '' : open ? '<div class="sethead"><span></span><span>kg</span><span>Reps</span><span>Reps left</span></div><div class="sets">' + open.map((r, i) => '<div class="setrow"><span>Set '+(i+1)+'</span>' + ['weight','reps','rir'].map(k2 => '<input inputmode="decimal" aria-label="Set '+(i+1)+' '+k2+'" data-set="'+esc(e.name)+'" data-i="'+i+'" data-k="'+k2+'" value="'+esc(r[k2])+'"'+(k2 === 'weight' && gd && gd.weight ? ' placeholder="'+gd.weight+'"' : '')+'>').join('') + '</div>').join('') + '</div>'
-        : '<button class="link small" style="margin-top:8px" data-logsets="'+esc(e.name)+'" data-n="'+e.sets+'">Log sets</button>') + '</div>';
-  }).join('');
+  const list = sessionExercises(S_, p);
+  S_.planned = list.filter(e => !e.timed).length;
+  const rows = kitRow(S_) + list.map(e => exCard(e, S_)).join('');
   const st = S_.size === 'Full' ? 'full' : S_.size === 'Standard' ? 'standard' : 'floor';
   sheetBody('<h3 id="sheet-title">Workout '+m.workout+'</h3><span class="size">'+S_.size+' session, energy '+S_.energy+'</span> <button class="link small" data-reenergy style="margin-left:8px">Change</button>' +
     '<p class="phase"><b>'+esc(p.phase.name)+'.</b> '+esc(p.note)+'</p><p class="small muted">Warm up for 5 minutes on a bike or an incline walk first.</p>' + rows +
@@ -143,7 +139,7 @@ function renderSession(){
 }
 function saveSession(status){
   const S_ = state.sess, m = findMatch(S_.k);
-  G().sessions[S_.iso] = Object.assign(G().sessions[S_.iso] || {}, {k: S_.k, workout: m.workout, energy: S_.energy, size: S_.size, status, sets: S_.sets, planned: S_.planned});
+  G().sessions[S_.iso] = Object.assign(G().sessions[S_.iso] || {}, {k: S_.k, workout: m.workout, energy: S_.energy, size: S_.size, status, sets: S_.sets, planned: S_.planned, swaps: S_.swaps, kit: S_.kit});
   saveGame(); closeSheet();
   toast(status === 'missed' ? 'Logged as missed.' : 'Session in. Now log the rest of the day.');
 }

@@ -42,6 +42,16 @@ document.addEventListener('click', e => {
   if (d.logday) { state.logDate = d.logday; return show('today'); }
   if (d.energy) { const n = Number(d.energy); Object.assign(state.sess, {energy: n, size: sizeFor(n), step: 'plan'}); return renderSession(); }
   if ('reenergy' in d) { state.sess.step = 'energy'; return renderSession(); }
+  // exercise choice and the gym coach
+  if (d.kit) return setKit(d.kit);
+  if (d.swap) { state.sess.swapOpen = state.sess.swapOpen === d.swap ? null : d.swap; return renderSession(); }
+  if (d.pick) return pickSwap(d.pick);
+  if (d.usual) return makeUsual(d.usual);
+  if (d.coach) return openCoach(d.coach, {slot: d.slot || ''});
+  if (d.coachview) return coachView(d.coachview);
+  if (d.coachuse) return coachUse(d.coachuse);
+  if ('coachclose' in d) return closeCoach();
+  if ('library' in d) return openLibrary();
   if (d.logsets) { state.sess.sets[d.logsets] = Array.from({length: Number(d.n)}, () => ({weight: '', reps: '', rir: ''})); return renderSession(); }
   if (d.sstatus) return saveSession(d.sstatus);
   if (d.whistle) return whistle(keyOf(d.whistle));
@@ -100,6 +110,7 @@ document.addEventListener('click', e => {
 });
 function closeSheetQuiet(){ if (state.sheet) { $('#sheet').classList.remove('open'); clearInterval(state.rvTimer); state.sheet = null; state.sess = null; state.food = null; state.bm = null; state.ps = null; } }
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && state.coach) return closeCoach();
   if (e.key === 'Escape' && state.sheet) closeSheet();
   if (e.key === 'Enter' && e.target.id === 'fq') { e.preventDefault(); searchOFF(); }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-report][role=button]')) { e.preventDefault(); openReport(Number(e.target.dataset.report)); }
