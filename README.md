@@ -1,7 +1,13 @@
 # The Season
 
-A home-screen web app for a one-year fitness campaign, run like a football season. It reads and writes a Google Sheet through a small Apps Script web app.
+A home-screen web app that runs a fitness and health programme as a football career. You manage a real club, starting in League Two. Each season is 38 matches (about 12 weeks); every gym day is a matchday, and the result comes from everything logged that day: the session, protein and food, steps or a walk, sleep, checking in, and the training days since the last match. Every Sunday the board meets to review the week, book next week's matchdays and give a confidence rating.
 
-- `index.html`: the whole app (styles and script inline).
+- `index.html`: markup and styles.
+- `js/clubs.js`: the 92 Premier League and Football League clubs for 2026/27, with colours for the shield badges.
+- `js/engine.js`: the game engine (pure functions, testable in node): fixture lists shaped by periodisation, match scoring, simulated results, tables, promotion and relegation, board confidence, and the training programme for each season focus.
+- `js/core.js`: state, sync with the sheet, and the bridge from daily logs to match performances.
+- `js/views.js`, `js/flows.js`, `js/main.js`: screens, step-by-step flows (onboarding, team talk, food, final whistle, board meeting, pre-season) and events.
 - `sw.js`, `manifest.webmanifest`, icons and `fonts/`: what lets it install to the home screen and open offline.
-- `apps-script/Code.gs`: the script that lives in the sheet. The token here is a placeholder; the real one is only in the deployed script and on the phone.
+- `apps-script/Code.gs`: the script that lives in the sheet. Version 2 adds the game save (Club tab) and readable Results, Boardroom and League Table tabs. The token here is a placeholder; the real one is only in the deployed script and on the phone.
+
+The club, seasons and board minutes are saved on the phone and backed up to the sheet's Club tab, so a new phone restores them on first sync.

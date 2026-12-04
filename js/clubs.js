@@ -1,0 +1,112 @@
+/* The 92 Premier League and Football League clubs for 2026/27.
+   tier: 0 Premier League, 1 Championship, 2 League One, 3 League Two.
+   pos: real league position in late 2026, used to set each club's strength in the game.
+   c1/c2: club colours for the simple shield badge (no crests). */
+(function (root) {
+  'use strict';
+  const C = (id, name, short, code, tier, pos, c1, c2) => ({ id, name, short, code, tier, pos, c1, c2 });
+  const CLUBS = [
+    // Premier League
+    C('mci', 'Manchester City', 'Man City', 'MCI', 0, 1, '#6CABDD', '#FFFFFF'),
+    C('ars', 'Arsenal', 'Arsenal', 'ARS', 0, 2, '#EF0107', '#FFFFFF'),
+    C('bha', 'Brighton & Hove Albion', 'Brighton', 'BHA', 0, 3, '#0057B8', '#FFFFFF'),
+    C('bre', 'Brentford', 'Brentford', 'BRE', 0, 4, '#E30613', '#FFFFFF'),
+    C('lee', 'Leeds United', 'Leeds', 'LEE', 0, 5, '#FFFFFF', '#1D428A'),
+    C('liv', 'Liverpool', 'Liverpool', 'LIV', 0, 6, '#C8102E', '#FFFFFF'),
+    C('eve', 'Everton', 'Everton', 'EVE', 0, 7, '#003399', '#FFFFFF'),
+    C('hul', 'Hull City', 'Hull', 'HUL', 0, 8, '#F5A12D', '#000000'),
+    C('new', 'Newcastle United', 'Newcastle', 'NEW', 0, 9, '#241F20', '#FFFFFF'),
+    C('che', 'Chelsea', 'Chelsea', 'CHE', 0, 10, '#034694', '#FFFFFF'),
+    C('ips', 'Ipswich Town', 'Ipswich', 'IPS', 0, 11, '#0044A9', '#FFFFFF'),
+    C('mun', 'Manchester United', 'Man Utd', 'MUN', 0, 12, '#DA291C', '#FFFFFF'),
+    C('nfo', 'Nottingham Forest', 'Forest', 'NFO', 0, 13, '#DD0000', '#FFFFFF'),
+    C('sun', 'Sunderland', 'Sunderland', 'SUN', 0, 14, '#EB172B', '#FFFFFF'),
+    C('cry', 'Crystal Palace', 'Palace', 'CRY', 0, 15, '#1B458F', '#C4122E'),
+    C('avl', 'Aston Villa', 'Aston Villa', 'AVL', 0, 16, '#670E36', '#95BFE5'),
+    C('bou', 'Bournemouth', 'Bournemouth', 'BOU', 0, 17, '#DA291C', '#000000'),
+    C('cov', 'Coventry City', 'Coventry', 'COV', 0, 18, '#59CBE8', '#FFFFFF'),
+    C('ful', 'Fulham', 'Fulham', 'FUL', 0, 19, '#FFFFFF', '#000000'),
+    C('tot', 'Tottenham Hotspur', 'Spurs', 'TOT', 0, 20, '#FFFFFF', '#132257'),
+    // Championship
+    C('swa', 'Swansea City', 'Swansea', 'SWA', 1, 1, '#FFFFFF', '#000000'),
+    C('whu', 'West Ham United', 'West Ham', 'WHU', 1, 2, '#7A263A', '#1BB1E7'),
+    C('mid', 'Middlesbrough', 'Middlesbrough', 'MID', 1, 3, '#E11B22', '#FFFFFF'),
+    C('wol', 'Wolverhampton Wanderers', 'Wolves', 'WOL', 1, 4, '#FDB913', '#231F20'),
+    C('wba', 'West Bromwich Albion', 'West Brom', 'WBA', 1, 5, '#122F67', '#FFFFFF'),
+    C('qpr', 'Queens Park Rangers', 'QPR', 'QPR', 1, 6, '#1D5BA4', '#FFFFFF'),
+    C('stk', 'Stoke City', 'Stoke', 'STK', 1, 7, '#E03A3E', '#FFFFFF'),
+    C('brc', 'Bristol City', 'Bristol City', 'BRC', 1, 8, '#E21F26', '#FFFFFF'),
+    C('cha', 'Charlton Athletic', 'Charlton', 'CHA', 1, 9, '#D4021D', '#FFFFFF'),
+    C('bir', 'Birmingham City', 'Birmingham', 'BIR', 1, 10, '#0000FF', '#FFFFFF'),
+    C('mil', 'Millwall', 'Millwall', 'MIL', 1, 11, '#001D5E', '#FFFFFF'),
+    C('lin', 'Lincoln City', 'Lincoln', 'LIN', 1, 12, '#D7141A', '#FFFFFF'),
+    C('sou', 'Southampton', 'Southampton', 'SOU', 1, 13, '#D71920', '#FFFFFF'),
+    C('wre', 'Wrexham', 'Wrexham', 'WRE', 1, 14, '#E2001A', '#FFFFFF'),
+    C('bol', 'Bolton Wanderers', 'Bolton', 'BOL', 1, 15, '#FFFFFF', '#263C7E'),
+    C('blb', 'Blackburn Rovers', 'Blackburn', 'BLB', 1, 16, '#009EE0', '#FFFFFF'),
+    C('nor', 'Norwich City', 'Norwich', 'NOR', 1, 17, '#FFF200', '#00A650'),
+    C('shu', 'Sheffield United', 'Sheff Utd', 'SHU', 1, 18, '#EE2737', '#FFFFFF'),
+    C('por', 'Portsmouth', 'Portsmouth', 'POR', 1, 19, '#001489', '#FFFFFF'),
+    C('wat', 'Watford', 'Watford', 'WAT', 1, 20, '#FBEE23', '#000000'),
+    C('car', 'Cardiff City', 'Cardiff', 'CAR', 1, 21, '#0070B5', '#FFFFFF'),
+    C('der', 'Derby County', 'Derby', 'DER', 1, 22, '#FFFFFF', '#000000'),
+    C('pne', 'Preston North End', 'Preston', 'PNE', 1, 23, '#FFFFFF', '#1F2A5C'),
+    C('bur', 'Burnley', 'Burnley', 'BUR', 1, 24, '#6C1D45', '#99D6EA'),
+    // League One
+    C('hud', 'Huddersfield Town', 'Huddersfield', 'HUD', 2, 1, '#0E63AD', '#FFFFFF'),
+    C('stp', 'Stockport County', 'Stockport', 'STP', 2, 2, '#1D59AF', '#FFFFFF'),
+    C('oxf', 'Oxford United', 'Oxford', 'OXF', 2, 3, '#FFD700', '#00205B'),
+    C('lut', 'Luton Town', 'Luton', 'LUT', 2, 4, '#F78F1E', '#002D62'),
+    C('ply', 'Plymouth Argyle', 'Plymouth', 'PLY', 2, 5, '#00543C', '#FFFFFF'),
+    C('rea', 'Reading', 'Reading', 'REA', 2, 6, '#004494', '#FFFFFF'),
+    C('bra', 'Bradford City', 'Bradford', 'BRA', 2, 7, '#7B1C35', '#F6A81C'),
+    C('cam', 'Cambridge United', 'Cambridge', 'CAM', 2, 8, '#FDB813', '#000000'),
+    C('shw', 'Sheffield Wednesday', 'Sheff Wed', 'SHW', 2, 9, '#2E5BAA', '#FFFFFF'),
+    C('lei', 'Leicester City', 'Leicester', 'LEI', 2, 10, '#003090', '#FFFFFF'),
+    C('mkd', 'Milton Keynes Dons', 'MK Dons', 'MKD', 2, 11, '#FFFFFF', '#000000'),
+    C('mns', 'Mansfield Town', 'Mansfield', 'MNS', 2, 12, '#F2A900', '#1A3D8F'),
+    C('wyc', 'Wycombe Wanderers', 'Wycombe', 'WYC', 2, 13, '#6CC4EE', '#002A5C'),
+    C('ley', 'Leyton Orient', 'Leyton Orient', 'LEY', 2, 14, '#D7141A', '#FFFFFF'),
+    C('btn', 'Burton Albion', 'Burton', 'BTN', 2, 15, '#FFD400', '#000000'),
+    C('ste', 'Stevenage', 'Stevenage', 'STE', 2, 16, '#E30613', '#FFFFFF'),
+    C('ntc', 'Notts County', 'Notts County', 'NTC', 2, 17, '#000000', '#FFFFFF'),
+    C('wim', 'AFC Wimbledon', 'AFC Wimbledon', 'WIM', 2, 18, '#1D3C8F', '#FFDD00'),
+    C('bpl', 'Blackpool', 'Blackpool', 'BPL', 2, 19, '#F68712', '#FFFFFF'),
+    C('don', 'Doncaster Rovers', 'Doncaster', 'DON', 2, 20, '#E2231A', '#FFFFFF'),
+    C('wig', 'Wigan Athletic', 'Wigan', 'WIG', 2, 21, '#1D59AF', '#FFFFFF'),
+    C('pet', 'Peterborough United', 'Peterborough', 'PET', 2, 22, '#0050A0', '#FFFFFF'),
+    C('bar', 'Barnsley', 'Barnsley', 'BAR', 2, 23, '#D71920', '#FFFFFF'),
+    C('bro', 'Bromley', 'Bromley', 'BRO', 2, 24, '#FFFFFF', '#000000'),
+    // League Two
+    C('sal', 'Salford City', 'Salford', 'SAL', 3, 1, '#E3051B', '#FFFFFF'),
+    C('bnt', 'Barnet', 'Barnet', 'BNT', 3, 2, '#F7A31C', '#000000'),
+    C('chf', 'Chesterfield', 'Chesterfield', 'CHF', 3, 3, '#0047AB', '#FFFFFF'),
+    C('gri', 'Grimsby Town', 'Grimsby', 'GRI', 3, 4, '#000000', '#FFFFFF'),
+    C('wal', 'Walsall', 'Walsall', 'WAL', 3, 5, '#E20E0E', '#FFFFFF'),
+    C('tra', 'Tranmere Rovers', 'Tranmere', 'TRA', 3, 6, '#FFFFFF', '#1A3D8F'),
+    C('yor', 'York City', 'York', 'YOR', 3, 7, '#C8102E', '#0C2340'),
+    C('exe', 'Exeter City', 'Exeter', 'EXE', 3, 8, '#D7141A', '#FFFFFF'),
+    C('gil', 'Gillingham', 'Gillingham', 'GIL', 3, 9, '#0047AB', '#FFFFFF'),
+    C('cre', 'Crewe Alexandra', 'Crewe', 'CRE', 3, 10, '#D7141A', '#FFFFFF'),
+    C('chl', 'Cheltenham Town', 'Cheltenham', 'CHL', 3, 11, '#D7141A', '#FFFFFF'),
+    C('npt', 'Newport County', 'Newport', 'NPT', 3, 12, '#F7A31C', '#000000'),
+    C('ptv', 'Port Vale', 'Port Vale', 'PTV', 3, 13, '#FFFFFF', '#000000'),
+    C('acc', 'Accrington Stanley', 'Accrington', 'ACC', 3, 14, '#D7141A', '#FFFFFF'),
+    C('fle', 'Fleetwood Town', 'Fleetwood', 'FLE', 3, 15, '#D7141A', '#FFFFFF'),
+    C('shr', 'Shrewsbury Town', 'Shrewsbury', 'SHR', 3, 16, '#0055A5', '#F2A900'),
+    C('nth', 'Northampton Town', 'Northampton', 'NTH', 3, 17, '#7F1734', '#FFFFFF'),
+    C('brr', 'Bristol Rovers', 'Bristol Rovers', 'BRR', 3, 18, '#1D59AF', '#FFFFFF'),
+    C('swi', 'Swindon Town', 'Swindon', 'SWI', 3, 19, '#D7141A', '#FFFFFF'),
+    C('col', 'Colchester United', 'Colchester', 'COL', 3, 20, '#005BAC', '#FFFFFF'),
+    C('roc', 'Rochdale', 'Rochdale', 'ROC', 3, 21, '#0055A5', '#FFFFFF'),
+    C('rot', 'Rotherham United', 'Rotherham', 'ROT', 3, 22, '#D7141A', '#FFFFFF'),
+    C('old', 'Oldham Athletic', 'Oldham', 'OLD', 3, 23, '#0055A5', '#FFFFFF'),
+    C('cra', 'Crawley Town', 'Crawley', 'CRA', 3, 24, '#D7141A', '#FFFFFF')
+  ];
+  const TIERS = ['Premier League', 'Championship', 'League One', 'League Two'];
+  const byId = {};
+  CLUBS.forEach(c => { byId[c.id] = c; });
+  root.CLUBS = CLUBS;
+  root.TIERS = TIERS;
+  root.club = id => byId[id];
+})(typeof window !== 'undefined' ? window : globalThis);

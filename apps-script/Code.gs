@@ -1,5 +1,6 @@
 /**
  * The Season: link between the app and the Engine sheet.
+ * Version 2 (December 2026): adds the game save (Club tab), readable Results, Boardroom and League Table tabs, and profile settings.
  * Paste into Extensions > Apps Script in "The Season: Engine", then deploy as a web app
  * (Execute as: Me, Who has access: Anyone). The app sends the token below with every request.
  */
@@ -39,6 +40,8 @@ function doPost(e) {
     else if (body.action === 'food_add') addFood_(body);
     else if (body.action === 'food_delete') deleteFood_(body);
     else if (body.action === 'food_save') saveFood_(body);
+    else if (body.action === 'game') saveGame_(body);
+    else if (body.action === 'profile') saveProfile_(body);
     else return json_({ ok: false, error: 'Unknown action: ' + body.action });
     SpreadsheetApp.flush();
     return json_({ ok: true, data: readAll_() });
@@ -63,7 +66,8 @@ function readAll_() {
     programme: readProgramme_(ss),
     lifts: readLifts_(ss),
     foods: readFoods_(ss),
-    foodLog: readFoodLog_(ss)
+    foodLog: readFoodLog_(ss),
+    game: readGame_(ss)
   };
 }
 
@@ -266,6 +270,51 @@ function updateDayTotals_(date) {
   const fields = { calories: n ? Math.round(kcal) : '' };
   if (n) fields.protein = target > 0 && protein >= target;
   saveDay_({ date: date, fields: fields });
+}
+
+/* ---------- the game (club, seasons, board minutes) ---------- */
+
+// The full game save lives as JSON in the Club tab, split across cells because one cell holds 50,000 characters at most.
+function readGame_(ss) {
+  const sh = ss.getSheetByName('Club');
+  if (!sh || sh.getLastRow() < 2) return '';
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().map(function (r) { return String(r[0]); }).join('');
+}
+
+function saveGame_(body) {
+  const ss = SpreadsheetApp.getActive();
+  const json = String(body.state || '');
+  if (!json) throw new Error('Nothing to save');
+  let sh = ss.getSheetByName('Club');
+  if (!sh) { sh = ss.insertSheet('Club'); }
+  sh.clear();
+  const chunks = [];
+  for (let i = 0; i < json.length; i += 40000) chunks.push([json.slice(i, i + 40000)]);
+  sh.getRange(1, 1).setValue('Game save for the app. Do not edit: the app rewrites this tab.');
+  sh.getRange(2, 1, chunks.length, 1).setValues(chunks);
+  // readable copies for reviews: results, board minutes and the table
+  const tables = body.tables || {};
+  Object.keys(tables).forEach(function (name) {
+    const rows = tables[name];
+    if (!rows || !rows.length) return;
+    let t = ss.getSheetByName(name);
+    if (!t) t = ss.insertSheet(name);
+    t.clear();
+    const width = rows.reduce(function (w, r) { return Math.max(w, r.length); }, 0);
+    const grid = rows.map(function (r) { const out = r.slice(); while (out.length < width) out.push(''); return out; });
+    t.getRange(1, 1, grid.length, width).setValues(grid);
+    t.getRange(1, 1, 1, width).setFontWeight('bold');
+    t.setFrozenRows(1);
+  });
+}
+
+// Height, starting weight and goal weight from the app's onboarding and pre-season screens
+function saveProfile_(body) {
+  const p = body.profile || {};
+  const sh = SpreadsheetApp.getActive().getSheetByName('Settings');
+  if (Number(p.height) > 0) sh.getRange('B6').setValue(Number(p.height));
+  if (Number(p.startWeight) > 0) sh.getRange('B7').setValue(Number(p.startWeight));
+  if (Number(p.goalWeight) > 0) sh.getRange('B8').setValue(Number(p.goalWeight));
 }
 
 function json_(obj) {
