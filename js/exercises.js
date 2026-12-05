@@ -555,8 +555,11 @@
     glutes: { n: 'Glutes', opts: ['hipthrustm', 'bbthrust', 'glutebridge', 'slbridge', 'kickback'] },
     backext: { n: 'Lower back', opts: ['backext', 'superman', 'birddog', 'goodmorning'] },
     coreB: { n: 'Core', opts: ['deadbug', 'pallof', 'birddog', 'sideplank', 'hollow'] },
+    pushI: { n: 'Incline press', opts: ['inclinedb', 'dbbench', 'chestpress', 'pushup'] },
     biceps: { n: 'Biceps', opts: ['dbcurl', 'hammer', 'cablecurl', 'chinup'] },
+    biceps2: { n: 'Biceps, second move', opts: ['hammer', 'cablecurl', 'dbcurl', 'chinup'] },
     triceps: { n: 'Triceps', opts: ['pushdown', 'ohext', 'benchdip', 'diamond'] },
+    triceps2: { n: 'Triceps, second move', opts: ['ohext', 'pushdown', 'benchdip', 'diamond'] },
     lateral: { n: 'Side shoulders', opts: ['latraise', 'cablelat', 'ytraise'] }
   };
   const byName = n => Object.values(X).find(e => e.n === n) || null;

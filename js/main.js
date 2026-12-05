@@ -52,6 +52,8 @@ document.addEventListener('click', e => {
   if (d.coachuse) return coachUse(d.coachuse);
   if ('coachclose' in d) return closeCoach();
   if ('library' in d) return openLibrary();
+  if ('openfocus' in d) return openFocus();
+  if (d.setfocus) return applyFocus(d.setfocus);
   if (d.logsets) { state.sess.sets[d.logsets] = Array.from({length: Number(d.n)}, () => ({weight: '', reps: '', rir: ''})); return renderSession(); }
   if (d.sstatus) return saveSession(d.sstatus);
   if (d.whistle) return whistle(keyOf(d.whistle));

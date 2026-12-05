@@ -24,7 +24,7 @@ function calorieTarget(iso){
   }
   maint = clamp(maint, 1800, 4500);
   const focus = started() ? SEASON().focus : 'composition';
-  const adj = {composition: -.2, muscle: .05, strength: 0, cardio: -.1, health: -.1}[focus];
+  const adj = {composition: -.2, muscle: .05, physique: -.1, strength: 0, cardio: -.1, health: -.1}[focus];
   let target = adj < 0 ? Math.max(maint * (1 + adj), maint - 750) : maint * (1 + adj);
   target = Math.round(Math.max(target, 1700, w * 18) / 10) * 10;
   const v = {target, maint: Math.round(maint / 10) * 10, adaptive, days: kc.length};

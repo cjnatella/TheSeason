@@ -36,6 +36,7 @@
   const FOCI = {
     composition: { name: 'Lose fat, keep muscle', short: 'Body composition', w: { gym: 35, fuel: 25, move: 15, rest: 10, check: 5, prep: 10 }, finisher: 'walk' },
     muscle: { name: 'Build muscle size', short: 'Muscle', w: { gym: 40, fuel: 25, move: 10, rest: 12, check: 3, prep: 10 }, finisher: null },
+    physique: { name: 'Chest, arms and legs', short: 'Physique', w: { gym: 40, fuel: 25, move: 10, rest: 12, check: 3, prep: 10 }, finisher: null },
     strength: { name: 'Get stronger', short: 'Strength', w: { gym: 42, fuel: 20, move: 8, rest: 15, check: 5, prep: 10 }, finisher: null },
     cardio: { name: 'Fitness and cardio', short: 'Engine', w: { gym: 30, fuel: 15, move: 30, rest: 10, check: 5, prep: 10 }, finisher: 'intervals' },
     health: { name: 'All-round health', short: 'Health', w: { gym: 30, fuel: 20, move: 20, rest: 15, check: 5, prep: 10 }, finisher: 'walk' }
@@ -52,12 +53,29 @@
       { n: 'Back extension', bw: true, slot: 'backext' }, { n: 'Dead bug', core: true, slot: 'coreB' }
     ]
   };
+  // the physique focus: a full chest, arm and leg plan. Chest and arms get direct work on both days; legs stay in on both.
+  // The order matters: a Standard day keeps the first four, so the chest and arm priorities come early.
+  const PHYSIQUE = {
+    A: [
+      { n: 'Goblet squat', main: true, step: '2 kg', slot: 'squat' }, { n: 'Machine chest press', main: true, step: 'one plate', slot: 'pushH' },
+      { n: 'Incline dumbbell press', main: true, step: '2 kg', slot: 'pushI' }, { n: 'Lat pulldown', main: true, step: 'one plate', slot: 'pullV' },
+      { n: 'Dumbbell Romanian deadlift', step: '2 kg', slot: 'hinge' }, { n: 'Dumbbell biceps curl', step: '1–2 kg', slot: 'biceps' },
+      { n: 'Overhead dumbbell extension', step: '2 kg', slot: 'triceps2' }
+    ],
+    B: [
+      { n: 'Leg press', main: true, step: '10 kg', slot: 'legs' }, { n: 'Seated cable row', main: true, step: 'one plate', slot: 'pullH' },
+      { n: 'Dumbbell shoulder press', main: true, step: '1–2 kg', slot: 'pushV' }, { n: 'Cable triceps pushdown', step: 'one plate', slot: 'triceps' },
+      { n: 'Hip thrust machine', step: 'one plate', slot: 'glutes' }, { n: 'Hammer curl', step: '1–2 kg', slot: 'biceps2' },
+      { n: 'Dumbbell lateral raise', step: '1 kg', slot: 'lateral' }, { n: 'Dead bug', core: true, slot: 'coreB' }
+    ]
+  };
   const MUSCLE_EXTRA = { A: [{ n: 'Dumbbell biceps curl', step: '1–2 kg', slot: 'biceps' }], B: [{ n: 'Cable triceps pushdown', step: 'one plate', slot: 'triceps' }, { n: 'Dumbbell lateral raise', step: '1 kg', slot: 'lateral' }] };
   // sets × reps by focus and phase, for main lifts and accessories, plus reps in reserve
   const RX = {
     composition: { opening: ['3 × 10–12', '2 × 12', 3], autumn: ['3 × 8–12', '2 × 10–12', 2], break: ['2 × 10', '2 × 10', 4], spring: ['3 × 8–10', '3 × 10', 2], runin: ['3 × 6–8', '3 × 8–10', 1] },
     health: { opening: ['3 × 10–12', '2 × 12', 3], autumn: ['3 × 8–12', '2 × 10–12', 2], break: ['2 × 10', '2 × 10', 4], spring: ['3 × 8–10', '3 × 10', 2], runin: ['3 × 8', '3 × 10', 1] },
     muscle: { opening: ['3 × 10–12', '3 × 12', 3], autumn: ['4 × 8–12', '3 × 10–12', 2], break: ['2 × 10', '2 × 12', 4], spring: ['4 × 8–10', '3 × 10–12', 1], runin: ['4 × 6–10', '3 × 10', 1] },
+    physique: { opening: ['3 × 10–12', '3 × 12', 3], autumn: ['4 × 8–12', '3 × 10–12', 2], break: ['2 × 10', '2 × 12', 4], spring: ['4 × 6–10', '3 × 10–12', 1], runin: ['4 × 6–10', '3 × 10', 1] },
     strength: { opening: ['3 × 8', '2 × 10', 3], autumn: ['4 × 6', '3 × 8–10', 2], break: ['2 × 5', '2 × 8', 4], spring: ['4 × 5', '3 × 8', 2], runin: ['5 × 3–5', '3 × 8', 1] },
     cardio: { opening: ['2 × 12', '2 × 12', 3], autumn: ['3 × 10–12', '2 × 12', 2], break: ['2 × 10', '2 × 10', 4], spring: ['3 × 8–10', '2 × 10–12', 2], runin: ['3 × 8–10', '2 × 10', 2] }
   };
@@ -68,7 +86,7 @@
   function programme(focus, k, workout, size, diff) {
     const f = FOCI[focus] ? focus : 'composition';
     const ph = phaseOf(k), rx = RX[f][ph.key];
-    let list = LIFTS[workout].slice();
+    let list = (f === 'physique' ? PHYSIQUE : LIFTS)[workout].slice();
     if (f === 'muscle') list = list.slice(0, 4).concat(MUSCLE_EXTRA[workout]).concat(list.slice(4));
     const ex = list.map(l => {
       let r = l.main ? rx[0] : rx[1];

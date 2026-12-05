@@ -108,7 +108,7 @@ function closeCoach(){
 }
 
 /* ---------- the exercise library ---------- */
-const LIB_GROUPS = [['Legs', ['squat', 'legs']], ['Push', ['pushH', 'pushV']], ['Pull', ['pullV', 'pullH']], ['Hips and back', ['hinge', 'glutes', 'backext']], ['Core and carries', ['coreA', 'coreB', 'carry']], ['Arms and shoulders', ['biceps', 'triceps', 'lateral']]];
+const LIB_GROUPS = [['Legs', ['squat', 'legs']], ['Push', ['pushH', 'pushI', 'pushV']], ['Pull', ['pullV', 'pullH']], ['Hips and back', ['hinge', 'glutes', 'backext']], ['Core and carries', ['coreA', 'coreB', 'carry']], ['Arms and shoulders', ['biceps', 'biceps2', 'triceps', 'triceps2', 'lateral']]];
 function openLibrary(){
   const L = XL(); if (!L) return;
   openSheet('library', 'Exercise library');

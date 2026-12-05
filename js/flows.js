@@ -446,6 +446,18 @@ function openReview(){
     (best ? '<p>Best win: '+esc(fixtureTitle(s, best))+', '+best.result.us+'–'+best.result.them+' on '+fmtDay(best.result.date)+'.</p>' : '') +
     '<h2>Final table</h2><table class="lt"><thead><tr><th>#</th><th>Club</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr></thead><tbody>' + E.table(s).map(x => tableRow(s, x, false)).join('') + '</tbody></table>');
 }
+const FOCUS_BLURB = {composition: 'Fat loss while keeping muscle. Protein and steps weigh heavily.', muscle: 'More volume and arm work. The session and protein matter most.', physique: 'Direct chest and arm work on both days, with squats and leg press kept in. A gentle calorie deficit.', strength: 'Lower reps on the big lifts. Sleep counts for more.', cardio: 'Conditioning finishers. Steps and walks carry the most weight.', health: 'Balanced: a bit of everything, with sleep valued highly.'};
+/* change the focus part-way through a season: it applies to matches not yet played */
+function openFocus(){
+  const s = SEASON();
+  openSheet('focus', 'Training focus');
+  sheetBody('<h3 id="sheet-title">Change the focus</h3><p class="muted">This changes the programme and the calorie target from your next session. Matches already played keep their scores.</p><div class="focus">' +
+    Object.entries(E.FOCI).map(([k, f]) => '<button type="button" data-setfocus="'+k+'" aria-pressed="'+(s.focus === k)+'"><b>'+esc(f.name)+'</b><span>'+FOCUS_BLURB[k]+'</span></button>').join('') + '</div>');
+}
+function applyFocus(k){
+  if (!E.FOCI[k]) return;
+  SEASON().focus = k; saveGame(); closeSheet(); show('club'); toast('Focus: ' + E.FOCI[k].name.toLowerCase() + '.');
+}
 function openPreseason(){
   const prev = SEASON();
   state.ps = {step: 0, focus: prev.focus, goal: G().profile.goalWeight, waist: '', days: []};
@@ -455,7 +467,7 @@ function renderPreseason(){
   const ps = state.ps, prev = SEASON(), tier = E.nextTier(prev), t = todayISO();
   if (prev.n === 1 && ps.step === 0 && progressMode() === 'progress' && !ps.noted) { ps.noted = true; toast('Promoted: from now on new bests count towards your match score.'); }
   if (ps.step === 0) sheetBody('<p class="kicker">Pre-season, season '+(prev.n + 1)+'</p><h3 id="sheet-title">Recalibrate: what is this season for?</h3><p class="muted">The focus changes the training programme and how matches are scored.</p><div class="focus">' +
-    Object.entries(E.FOCI).map(([k, f]) => '<button type="button" data-focus="'+k+'" aria-pressed="'+(ps.focus === k)+'"><b>'+esc(f.name)+'</b><span>'+({composition: 'Fat loss while keeping muscle. Protein and steps weigh heavily.', muscle: 'More volume and arm work. The session and protein matter most.', strength: 'Lower reps on the big lifts. Sleep counts for more.', cardio: 'Conditioning finishers. Steps and walks carry the most weight.', health: 'Balanced: a bit of everything, with sleep valued highly.'})[k]+'</span></button>').join('') + '</div><div class="row-btns"><button class="btn wide" data-ps="next">Next</button></div>');
+    Object.entries(E.FOCI).map(([k, f]) => '<button type="button" data-focus="'+k+'" aria-pressed="'+(ps.focus === k)+'"><b>'+esc(f.name)+'</b><span>'+FOCUS_BLURB[k]+'</span></button>').join('') + '</div><div class="row-btns"><button class="btn wide" data-ps="next">Next</button></div>');
   if (ps.step === 1) sheetBody('<p class="kicker">Pre-season</p><h3 id="sheet-title">New targets</h3><label class="oblab" for="ps-goal">Goal weight, kg</label><input class="obin" id="ps-goal" inputmode="decimal" value="'+esc(ps.goal)+'"><label class="oblab" for="ps-waist">Waist today, inches (optional)</label><input class="obin" id="ps-waist" inputmode="decimal" value="'+esc(ps.waist)+'"><div class="row-btns"><button class="btn wide" data-ps="next">Next</button></div>');
   if (ps.step === 2) sheetBody('<p class="kicker">Pre-season</p><h3 id="sheet-title">First matchdays</h3><p class="muted">Which days this week will you train?</p>' + dayChips('psday', t, weekEnd(t), ps.days, 4) + '<div class="row-btns"><button class="btn wide" data-ps="next">Next</button></div>');
   if (ps.step === 3) sheetBody('<p class="kicker">Season '+(prev.n + 1)+'</p><h3 id="sheet-title">'+esc(TIERS[tier])+'</h3><p>'+(tier < prev.tier ? 'Promoted. A step up: the opponents demand more from every day.' : tier > prev.tier ? 'Relegated. A chance to regroup and come straight back up.' : prev.final.pos === 1 && tier === 0 ? 'Defending champions.' : 'Another go at this division.')+'</p><p>Focus: <b>'+esc(E.FOCI[ps.focus].name)+'</b>. Objective: '+(tier === 0 ? 'finish in the top three' : 'promotion')+'.</p><div class="row-btns"><button class="btn wide" data-ps="go">Kick off the new season</button></div>');

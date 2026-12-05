@@ -18,6 +18,10 @@ The club, seasons and board minutes are saved on the phone and backed up to the 
 
 Every exercise in Workouts A and B sits in a slot (squat, chest press, row and so on) with four to six alternatives across machines, cables, free weights and bodyweight, in `js/exercises.js`. In the team talk, "Kit free" picks the best option for a full gym, dumbbells only or no kit; Swap changes one exercise for today, and "Make it my usual" keeps it. Tapping an exercise opens the gym coach (`js/coach.js`): a footballer in your club's kit demonstrates it in the training-ground gym, with set-up, steps, form cues and mistakes to avoid. The Club tab has the full exercise library.
 
+### Training focus
+
+The focus sets the programme, the calorie target and how matches are scored. It is chosen at pre-season and can be changed part-way through a season from Club, Change focus; it applies to sessions and matches not yet played. "Chest, arms and legs" (`physique`) gives direct chest, biceps and triceps work on both days with squats and leg press kept in, and a small calorie deficit (about 10% below maintenance). On a Standard day the first four exercises are kept, so chest and arms come early in the order.
+
 ## The canteen
 
 Tapping a recipe opens its card: portions, time, cost per portion, protein and calories, the ingredients for the whole batch and a step-by-step method (`js/recipes.js`, built from the sheet's Canteen tab). "Add food" for a meal only lists foods that suit it, with "Show all foods" and search covering everything. Your own foods and recipes (Add your own, or "Save to my foods" in quick add and Open Food Facts) are kept in the game save, so they sync to the sheet's Club tab, survive a restart of the career, and appear in the food search and the canteen's recipe book.
