@@ -83,7 +83,7 @@ const divName = s => TIERS[s.tier];
 
 function newGame(profile){
   const prev = G();
-  state.game = {v: 1, gid: Math.random().toString(36).slice(2, 10), rev: (prev && prev.rev || 0) + 1, updatedAt: '', profile, seasons: [], board: [], measures: [], sessions: {}, confidence: 70};
+  state.game = {v: 1, gid: Math.random().toString(36).slice(2, 10), rev: (prev && prev.rev || 0) + 1, updatedAt: '', profile, seasons: [], board: [], measures: [], sessions: {}, confidence: 70, kitchen: prev && prev.kitchen || undefined};
 }
 function startSeason(opts){
   const g = G(), n = g.seasons.length + 1;

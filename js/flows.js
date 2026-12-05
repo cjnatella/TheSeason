@@ -155,47 +155,18 @@ function foodSection(iso){
         (e.row ? '<button type="button" aria-label="Remove '+esc(e.food)+'" data-delfood="'+e.row+'"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>' : '<span class="es">Syncing</span>') + '</div>').join('') + '</div>';
   }).join('');
   const ck = calorieTarget(iso), cr = ck.target ? ft.kcal / ck.target : 0;
-  return '<h2 id="food">The canteen</h2><div class="fuel"><div class="fuel-top"><div class="fuel-num">'+g0(ft.protein)+'<small> / '+target+' g protein</small></div></div>' +
+  return '<h2 id="food">The canteen</h2><div class="row-btns" style="margin:0 0 12px"><button type="button" class="btn ghost small" data-canteenbook>Recipes and your foods</button><button type="button" class="btn ghost small" data-kcreate>Add your own</button></div><div class="fuel"><div class="fuel-top"><div class="fuel-num">'+g0(ft.protein)+'<small> / '+target+' g protein</small></div></div>' +
     '<div class="bar'+(ft.protein >= target ? ' done' : '')+'"><i style="width:'+pct.toFixed(1)+'%"></i></div>' +
     '<div class="kcal"><span><b>'+g0(ft.kcal).toLocaleString('en-GB')+'</b> / '+ck.target.toLocaleString('en-GB')+' kcal</span><span class="'+(cr >= .88 && cr <= 1.12 ? 'ok' : cr > 1.12 ? 'over' : '')+'">'+(ft.n ? (cr >= .88 && cr <= 1.12 ? 'On target' : cr > 1.12 ? g0(ft.kcal - ck.target) + ' over' : g0(ck.target - ft.kcal) + ' to go') : '')+'</span></div>' +
     '<div class="bar thin"><i style="width:'+Math.min(100, cr * 100).toFixed(1)+'%;background:'+(cr > 1.12 ? 'var(--brick)' : cr >= .88 ? 'var(--turf)' : '#8FA9C2')+'"></i></div>' +
     '<p class="small muted" style="margin:6px 0 0">'+(ck.adaptive ? 'Calorie target adapted from your last ' + ck.days + ' logged days and weight trend (maintenance about ' + ck.maint.toLocaleString('en-GB') + ').' : 'Calorie target is an estimate for now; it adapts once you have logged food on about ten days alongside your weigh-ins.')+'</p></div>' + meals;
 }
 function openFood(meal){
-  state.food = {meal, step: 'search', q: '', list: [], off: [], offState: '', pick: null, servings: 1, grams: 100, save: false};
+  state.food = {mode: 'log', meal, all: false, step: 'search', q: '', list: [], off: [], offState: '', pick: null, servings: 1, grams: 100, save: false};
   openSheet('food', fmtDay(state.logDate)); renderFood();
   setTimeout(() => { const i = $('#fq'); if (i) i.focus(); }, 320);
 }
-function recentFoods(){
-  const seen = new Set(), out = [];
-  (D().foodLog || []).slice().sort((a,b) => a.date < b.date ? 1 : -1).forEach(e => {
-    if (seen.has(e.food) || out.length >= 8) return; seen.add(e.food);
-    const sv = num(e.servings) || 1;
-    out.push({food: e.food, serving: e.serving, protein: (num(e.protein)||0)/sv, kcal: (num(e.kcal)||0)/sv, source: e.source || 'Recent'});
-  });
-  return out;
-}
-function foodMatches(q){
-  const toks = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const pool = [...D().foods, ...recentFoods().filter(r => !D().foods.some(f => f.food === r.food))];
-  return pool.filter(f => toks.every(t => f.food.toLowerCase().includes(t))).slice(0, 30);
-}
-function itemHtml(f, i){ return '<button type="button" class="food-item" data-pick="'+i+'"><div class="fn">'+esc(f.food)+'</div><div class="fs">'+(f.per100 ? 'per 100 g' : esc(f.serving))+', <span class="fp">'+fmtG(f.protein)+' g protein</span>, '+g0(f.kcal)+' kcal</div></button>'; }
-function renderFoodResults(){
-  const F = state.food, box = $('#fres'); if (!box) return;
-  let html = ''; F.list = [];
-  const add = (title, arr) => { if (!arr.length) return; html += '<p class="fgroup">'+title+'</p>' + arr.map(f => { F.list.push(f); return itemHtml(f, F.list.length-1); }).join(''); };
-  if (!F.q.trim()){ add('Recent', recentFoods()); add('Canteen', D().foods.filter(f => f.source === 'Canteen')); add('Common foods', D().foods.filter(f => f.source !== 'Canteen')); }
-  else {
-    const m = foodMatches(F.q); add('Matches', m);
-    if (!m.length) html += '<p class="muted" style="margin-top:14px">Nothing in your foods matches that.</p>';
-    html += '<div class="row-btns"><button type="button" class="btn ghost small" data-offsearch>'+(F.offState === 'loading' ? 'Searching Open Food Facts' : 'Search Open Food Facts')+'</button><button type="button" class="btn ghost small" data-quickadd>Quick add</button></div>';
-    if (F.offState === 'error') html += '<p class="muted small" style="margin-top:10px">Open Food Facts did not respond. Try again in a minute, or use quick add.</p>';
-    if (F.offState === 'done' && !F.off.length) html += '<p class="muted small" style="margin-top:10px">No UK products found with protein listed.</p>';
-    add('Open Food Facts (UK products, crowd-sourced)', F.off);
-  }
-  box.innerHTML = html;
-}
+/* recentFoods, foodMatches, itemHtml and renderFoodResults live in canteen.js */
 async function searchOFF(){
   const F = state.food; if (!F.q.trim() || F.offState === 'loading') return;
   F.offState = 'loading'; renderFoodResults();
@@ -216,6 +187,9 @@ function amountTotals(){ const F = state.food, f = F.pick, mult = f.per100 ? (nu
 function renderFood(){
   const F = state.food;
   const mealChips = '<div class="chips" role="group" aria-label="Meal">' + MEALS.map(m => '<button type="button" data-meal="'+m+'" aria-pressed="'+(F.meal===m)+'">'+m+'</button>').join('') + '</div>';
+  if (F.step === 'book') return renderBook();
+  if (F.step === 'recipe') return renderRecipe();
+  if (F.step === 'create') return renderCreate();
   if (F.step === 'search'){ sheetBody('<h3 id="sheet-title">Add to '+F.meal.toLowerCase()+'</h3><input id="fq" class="fsearch" type="search" placeholder="Search foods" autocomplete="off" value="'+esc(F.q)+'"><div id="fres"></div>'); renderFoodResults(); return; }
   if (F.step === 'quick'){
     sheetBody('<h3 id="sheet-title">Quick add</h3><form class="qa" id="qaform" autocomplete="off"><label for="qa-name">Food</label><input id="qa-name" name="food" value="'+esc(F.q)+'" required>' +
@@ -229,11 +203,14 @@ function renderFood(){
   sheetBody('<h3 id="sheet-title">'+esc(f.food)+'</h3><p class="muted">'+(f.per100 ? 'Per 100 g' : esc(f.serving))+': '+fmtG(f.protein)+' g protein, '+g0(f.kcal)+' kcal'+(f.source==='Open Food Facts' ? '. Crowd-sourced, so check against the packet.' : '')+'</p>' +
     control + '<p class="adds" id="adds">Adds <b>'+g0(t.protein)+' g protein</b>, '+g0(t.kcal)+' kcal</p>' + mealChips +
     (f.source === 'Open Food Facts' ? '<label class="check"><input type="checkbox" id="fsave"'+(F.save?' checked':'')+'> Save to my foods</label>' : '') +
-    '<div class="row-btns"><button type="button" class="btn wide" data-addit>Add to '+F.meal.toLowerCase()+'</button></div><p><button type="button" class="link small" data-foodback>Back to search</button></p>');
+    '<div class="row-btns"><button type="button" class="btn wide" data-addit>Add to '+F.meal.toLowerCase()+'</button></div>' +
+    (f.recipe ? '<p><button type="button" class="link small" data-recipeview>See the recipe</button></p>' : '') +
+    (f.kid ? '<p><button type="button" class="link small" data-kedit="'+f.kid+'">Edit this food</button></p>' : '') +
+    '<p><button type="button" class="link small" data-foodback>'+(F.mode === 'book' ? 'Back to the canteen' : 'Back to search')+'</button></p>');
 }
 async function commitFood(entry, saveFood){
   const date = state.logDate; closeSheet();
-  if (saveFood) { try { await api('POST', {action:'food_save', food: saveFood}); } catch(e){} }
+  if (saveFood) saveFoodToMine(saveFood, entry.meal);
   await send({action:'food_add', date, entry}, entry.food.length > 28 ? 'Added' : entry.food + ' added');
 }
 async function deleteFood(row){

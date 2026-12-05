@@ -45,7 +45,7 @@ document.addEventListener('click', e => {
   // exercise choice and the gym coach
   if (d.kit) return setKit(d.kit);
   if (d.swap) { state.sess.swapOpen = state.sess.swapOpen === d.swap ? null : d.swap; return renderSession(); }
-  if (d.pick) return pickSwap(d.pick);
+  if (d.swappick) return pickSwap(d.swappick);
   if (d.usual) return makeUsual(d.usual);
   if (d.coach) return openCoach(d.coach, {slot: d.slot || ''});
   if (d.coachview) return coachView(d.coachview);
@@ -88,15 +88,28 @@ document.addEventListener('click', e => {
   // food
   if (d.addfood) return openFood(d.addfood);
   if (d.delfood) return deleteFood(Number(d.delfood));
-  if (d.pick !== undefined && state.food) { const f = state.food.list[Number(d.pick)]; Object.assign(state.food, {pick: f, step: 'amount', servings: 1, grams: f.per100 ? (f.servingG || 100) : 100}); return renderFood(); }
+  if (d.pick !== undefined && state.food) { const F = state.food, f = F.list[Number(d.pick)]; if (!f) return;
+    F.pick = f; F.delArm = null; if (F.mode === 'book' || f.recipe) { F.step = 'recipe'; return renderFood(); }
+    Object.assign(F, {step: 'amount', servings: 1, grams: f.per100 ? (f.servingG || 100) : 100}); return renderFood(); }
+  if ('canteenbook' in d) return openBook();
+  if ('kcreate' in d) return openCreate();
+  if (d.kedit) return openCreate(d.kedit);
+  if (d.kdel) return deleteMine(d.kdel);
+  if ('kback' in d) { const F = state.food; F.step = F.edit ? 'recipe' : F.mode === 'book' ? 'book' : 'search'; F.edit = null; return renderFood(); }
+  if (d.kkind) return setKind(d.kkind);
+  if (d.kmeal) return toggleKMeal(d.kmeal, b);
+  if (d.bookf) { state.food.filter = d.bookf; return renderFood(); }
+  if ('allfoods' in d) { state.food.all = !state.food.all; return renderFoodResults(); }
+  if ('recipeview' in d) { state.food.step = 'recipe'; return renderFood(); }
+  if ('recipeadd' in d && state.food) { const F = state.food, f = F.pick; Object.assign(F, {step: 'amount', servings: 1, grams: f.per100 ? (f.servingG || 100) : 100}); return renderFood(); }
   if ('offsearch' in d) return searchOFF();
   if ('quickadd' in d) { state.food.step = 'quick'; return renderFood(); }
-  if ('foodback' in d) { state.food.step = 'search'; return renderFood(); }
-  if (d.meal && state.food) { state.food.meal = d.meal; b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.meal === state.food.meal)); const a = document.querySelector('[data-addit], #qaform [type=submit]'); if (a) a.textContent = 'Add to ' + state.food.meal.toLowerCase(); return; }
+  if ('foodback' in d) { const F = state.food; F.step = F.mode === 'book' ? (F.step === 'amount' && F.pick ? 'recipe' : 'book') : 'search'; F.delArm = null; return renderFood(); }
+  if (d.meal && state.food) { state.food.meal = d.meal; b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.meal === state.food.meal)); const a = document.querySelector('[data-addit], [data-recipeadd], #qaform [type=submit]'); if (a) a.textContent = 'Add to ' + state.food.meal.toLowerCase(); return; }
   if (d.step && state.food) { state.food.servings = Math.max(0.5, Math.round((state.food.servings + Number(d.step))*2)/2); return renderFood(); }
   if (d.grams) { state.food.grams = Number(d.grams); return renderFood(); }
   if ('addit' in d) { const F = state.food, f = F.pick, t = amountTotals(); if (!(t.protein >= 0) || (f.per100 && !(num(F.grams) > 0))) { toast('Enter an amount first.'); return; }
-    const sv = $('#fsave'); const save = sv && sv.checked && f.per100 ? {food: f.food, serving: (num(F.grams)||100) + ' g', protein: Math.round(t.protein*10)/10, kcal: Math.round(t.kcal)} : null;
+    const sv = $('#fsave'); const save = sv && sv.checked && f.per100 ? {food: f.food, per100: true, servingG: f.servingG || null, protein: f.protein, kcal: f.kcal} : null;
     return commitFood({meal: F.meal, food: f.food, servings: t.servings, serving: t.serving, protein: Math.round(t.protein*10)/10, kcal: Math.round(t.kcal), source: f.source}, save); }
   // day log
   if (d.day) { state.logDate = addDays(state.logDate, Number(d.day)); return renderToday(); }
@@ -106,7 +119,7 @@ document.addEventListener('click', e => {
   if (d.demo === 'start') { enterDemo('local-' + Date.now(), null, null); toast('Demo started. Nothing is saved to your sheet.'); return show('home'); }
   if (d.demo === 'end') { exitDemo(); toast('Demo ended. Your club is back.'); show('home'); return refresh(true); }
   if (d.reset === 'arm') { state.resetArm = true; return renderSettings(); }
-  if (d.reset === 'go') { state.resetArm = false; state.game = {cleared: true, rev: (G() && G().rev || 0) + 1}; LS.set('game', state.game); pushGame(); state.ob = null; return show('home'); }
+  if (d.reset === 'go') { state.resetArm = false; state.game = {cleared: true, rev: (G() && G().rev || 0) + 1, kitchen: G() && G().kitchen || undefined}; LS.set('game', state.game); pushGame(); state.ob = null; return show('home'); }
 });
 function closeSheetQuiet(){ if (state.sheet) { $('#sheet').classList.remove('open'); clearInterval(state.rvTimer); state.sheet = null; state.sess = null; state.food = null; state.bm = null; state.ps = null; } }
 document.addEventListener('keydown', e => {
@@ -139,6 +152,7 @@ document.addEventListener('submit', e => {
   e.preventDefault();
   if (e.target.id === 'dayform') return saveDay(e.target);
   if (e.target.id === 'measform') return saveMeasures(e.target);
+  if (e.target.id === 'kform') return saveCreate(e.target);
   if (e.target.id === 'qaform') {
     const f = new FormData(e.target), p = num(String(f.get('protein')).replace(',', '.')), k = num(f.get('kcal')) || 0;
     const name = String(f.get('food')||'').trim(), serving = String(f.get('serving')||'').trim() || '1 serving';

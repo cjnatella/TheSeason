@@ -45,7 +45,7 @@ function exCard(e, S_){
 function swapList(e, S_){
   const L = XL(), kit = S_.kit || 'gym', cur = e.id, usual = (G().usual || {})[e.slot] || slotDefault(e.slot);
   const rows = L.SLOTS[e.slot].opts.map(id => { const x = L.X[id], ok = L.allowed(x, kit);
-    return '<div class="alt'+(id === cur ? ' on' : '')+(ok ? '' : ' off')+'"><button type="button" class="alt-pick" data-pick="'+e.slot+':'+id+'" aria-pressed="'+(id === cur)+'"><b>'+esc(x.n)+'</b><span>'+esc(eqText(x))+(ok ? '' : ', not in today\'s kit')+'</span></button><button type="button" class="alt-watch" data-coach="'+id+'" data-slot="'+e.slot+'" aria-label="Watch '+esc(x.n)+'">'+PLAY+'</button></div>'; }).join('');
+    return '<div class="alt'+(id === cur ? ' on' : '')+(ok ? '' : ' off')+'"><button type="button" class="alt-pick" data-swappick="'+e.slot+':'+id+'" aria-pressed="'+(id === cur)+'"><b>'+esc(x.n)+'</b><span>'+esc(eqText(x))+(ok ? '' : ', not in today\'s kit')+'</span></button><button type="button" class="alt-watch" data-coach="'+id+'" data-slot="'+e.slot+'" aria-label="Watch '+esc(x.n)+'">'+PLAY+'</button></div>'; }).join('');
   return '<div class="swaps">' + rows + (cur && cur !== usual ? '<button type="button" class="link small" data-usual="'+e.slot+':'+cur+'">Make '+esc(L.X[cur].n.toLowerCase())+' my usual</button>' : '<p class="small muted">This is your usual for this slot.</p>') + '</div>';
 }
 function setKit(k){
